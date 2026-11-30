@@ -1,5 +1,10 @@
 # EzFishing
 
+## v1.0.7
+
+- **Your music comes back right away.** The fishing sound preset now switches back as soon as you stop fishing: the moment you walk off, or a few seconds after your last cast. It no longer waits for the session to time out. Looting and recasting still keep the music off, so it doesn't restart between casts.
+- New **Sound back after** slider (Sound section of the options, 0–30 seconds, default 6): how long after your last cast your sound comes back.
+
 ## v1.0.6
 
 - **Zone hints in every language.** The skill you need for no getaways now shows on French, German, Spanish and every other client, not just English.

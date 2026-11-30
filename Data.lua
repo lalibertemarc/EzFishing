@@ -111,6 +111,9 @@ ns.DEFAULTS = {
     backgroundSound = true,
     masterBoost = false,
     masterVolume = 1,
+    -- Sound preset goes back this many seconds after a cast ends with no new cast (at once if you
+    -- move). Long enough to loot and recast without the music restarting between casts.
+    soundGrace = 6,
     -- Helpers
     autoLoot = true,
     smartPole = true,

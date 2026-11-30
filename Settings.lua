@@ -60,8 +60,11 @@ local function Build()
 
     Header("Sound")
     Check("soundPreset", "Fishing sound preset",
-        "While fishing: music and ambience off, sound effects at max so the splash is easy to hear. Restored afterwards.",
+        "While fishing: music and ambience off, sound effects at max so the splash is easy to hear. Restored as soon as you stop: when you move off, or a few seconds after your last cast.",
         ApplySession)
+    Slider("soundGrace", "Sound back after",
+        "How long after your last cast ends (without casting again) your sound comes back. Moving brings it back at once. Too short and the music restarts between casts.",
+        0, 30, 1, Whole)
     Check("backgroundSound", "Sound in background", "Keep game sound on while WoW isn't the focused window.", ApplySession)
     Check("masterBoost", "Boost master volume", "Also set the master volume while fishing.", ApplySession)
     Slider("masterVolume", "Master volume while fishing", nil, 0.1, 1, 0.05, Percent, ApplySession)
@@ -77,7 +80,7 @@ local function Build()
         "When combat starts with the pole in hand, say which key puts your weapons back. (Addons can't swap gear on their own.)")
     Check("swapBackOnEnd", "Remind me to swap back when done",
         "Once you stop fishing (idle timeout), say which key puts your weapons back.")
-    Slider("idleTimeout", "Session ends after", "Fishing session (sound preset, auto-loot) ends after this long without casting.",
+    Slider("idleTimeout", "Session ends after", "Fishing session (auto-loot) ends after this long without casting.",
         15, 300, 15, Whole)
 
     Header("HUD")

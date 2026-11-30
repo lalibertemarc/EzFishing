@@ -5,10 +5,13 @@ local Gear = {}
 ns.Gear = Gear
 
 ---------------------------------------------------------------------------
--- Sound preset + auto-loot, active for the whole fishing session
--- (not per cast, so zone music doesn't restart every 20 seconds).
+-- Auto-loot lives for the whole fishing session. The sound preset only while you're actually
+-- fishing: it goes back as soon as you move off, or db.soundGrace seconds after the last cast
+-- ended (the grace covers loot + recast, so the music doesn't restart between casts).
 ---------------------------------------------------------------------------
 local LOOT_CVARS = { autoLootDefault = 1 }
+local soundOn = false
+local soundGen = 0 -- bumped on every change, so a stale grace timer does nothing
 
 local function SoundCVars()
     local v = {
@@ -24,17 +27,52 @@ local function SoundCVars()
     return v
 end
 
+local function ApplySound()
+    soundGen = soundGen + 1
+    ns.CVars.Pop("sound")
+    if soundOn and ns.active and ns.db.soundPreset then ns.CVars.Push("sound", SoundCVars()) end
+end
+
+local function SoundOff()
+    if not soundOn then return end
+    soundOn = false
+    ApplySound()
+end
+
 -- Re-applies the session CVars from current settings (also called when settings change).
 function Gear.ApplySession()
-    ns.CVars.Pop("sound")
     ns.CVars.Pop("loot")
-    if not ns.active then return end
-    if ns.db.soundPreset then ns.CVars.Push("sound", SoundCVars()) end
-    if ns.db.autoLoot then ns.CVars.Push("loot", LOOT_CVARS) end
+    if not ns.active then soundOn = false end
+    ApplySound()
+    if ns.active and ns.db.autoLoot then ns.CVars.Push("loot", LOOT_CVARS) end
 end
 
 ns.On("EZF_MODE_START", Gear.ApplySession)
 ns.On("EZF_MODE_END", Gear.ApplySession)
+
+ns.On("EZF_CAST_START", function()
+    if soundOn then
+        soundGen = soundGen + 1 -- cancels the grace timer
+    else
+        soundOn = true
+        ApplySound()
+    end
+end)
+
+ns.On("EZF_CAST_STOP", function()
+    if not soundOn then return end
+    if IsPlayerMoving() or ns.db.soundGrace <= 0 then return SoundOff() end
+    soundGen = soundGen + 1
+    local gen = soundGen
+    C_Timer.After(ns.db.soundGrace, function()
+        if gen == soundGen and not ns.IsFishing() then SoundOff() end
+    end)
+end)
+
+-- Walking off is the clearest "done fishing": sound back at once.
+ns.On("PLAYER_STARTED_MOVING", function()
+    if not ns.IsFishing() then SoundOff() end
+end)
 
 ---------------------------------------------------------------------------
 -- Best lure / pole in the bags, rescanned only when bags, equipment or skill change
