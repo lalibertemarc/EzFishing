@@ -13,13 +13,12 @@ local LOOT_CVARS = { autoLootDefault = 1 }
 local soundOn = false
 local soundGen = 0 -- bumped on every change, so a stale grace timer does nothing
 
+-- Switched at once. Music and ambience (ns.FADED_SOUND) fade instead, under their own tag.
 local function SoundCVars()
     local v = {
         Sound_EnableAllSound = 1,
         Sound_EnableSFX = 1,
         Sound_SFXVolume = 1,
-        Sound_EnableMusic = 0,
-        Sound_EnableAmbience = 0,
         Sound_EnablePetSounds = 0,
     }
     if ns.db.backgroundSound then v.Sound_EnableSoundWhenGameIsInBG = 1 end
@@ -27,11 +26,112 @@ local function SoundCVars()
     return v
 end
 
+---------------------------------------------------------------------------
+-- Music fade. Fading out lowers the volume to silence, then switches the channel off and puts
+-- your volume back behind the switch; fading in switches it on at silence and raises it to your
+-- volume. A new fade starts from wherever the last one stopped. Your values stay in the "music"
+-- backup until a fade-in ends, so a /reload halfway through restores them at login.
+---------------------------------------------------------------------------
+local FADED_NAMES = {}
+for _, ch in ipairs(ns.FADED_SOUND) do
+    FADED_NAMES[#FADED_NAMES + 1] = ch.vol
+    FADED_NAMES[#FADED_NAMES + 1] = ch.on
+end
+
+local fader = CreateFrame("Frame")
+local fade -- { steps = { { cvar, from, to } }, done = function, elapsed, wait }
+
+local function Volume(name) return tonumber(C_CVar.GetCVar(name)) or 0 end
+
+local function StopFade()
+    fader:SetScript("OnUpdate", nil)
+    fade = nil
+end
+
+-- Smoothstep: starts and ends gently, so neither end of the fade has an audible corner.
+local function Ease(x) return x * x * (3 - 2 * x) end
+
+local function OnFadeUpdate(_, elapsed)
+    fade.elapsed = fade.elapsed + elapsed
+    if fade.elapsed >= ns.db.soundFade then
+        local done = fade.done
+        StopFade()
+        return done()
+    end
+    fade.wait = fade.wait - elapsed
+    if fade.wait > 0 then return end
+    fade.wait = ns.SOUND_FADE_STEP
+    local k = Ease(fade.elapsed / ns.db.soundFade)
+    for _, step in ipairs(fade.steps) do
+        ns.CVars.Set(step[1], format("%.3f", step[2] + (step[3] - step[2]) * k))
+    end
+end
+
+-- `target(ch)` gives the volume a channel ends at (0 = silent). Channels already there skip
+-- the fade; `done` runs at the end, at once when nothing needs fading.
+local function Fade(target, done)
+    StopFade()
+    local steps = {}
+    for _, ch in ipairs(ns.FADED_SOUND) do
+        if C_CVar.GetCVar(ch.vol) ~= nil and C_CVar.GetCVar(ch.on) ~= nil then
+            local from = C_CVar.GetCVar(ch.on) == "1" and Volume(ch.vol) or 0
+            local to = target(ch)
+            if from ~= to then
+                if from == 0 then -- off: switch it on at silence first
+                    ns.CVars.Set(ch.vol, 0)
+                    ns.CVars.Set(ch.on, 1)
+                end
+                steps[#steps + 1] = { ch.vol, from, to }
+            end
+        end
+    end
+    if #steps == 0 or (ns.db.soundFade or 0) <= 0 then return done() end
+    fade = { steps = steps, done = done, elapsed = 0, wait = 0 }
+    fader:SetScript("OnUpdate", OnFadeUpdate)
+end
+
+local function MusicOut()
+    local saved = ns.CVars.Save("music", FADED_NAMES)
+    local function Off()
+        for _, ch in ipairs(ns.FADED_SOUND) do
+            if saved[ch.on] ~= nil then
+                ns.CVars.Set(ch.on, 0)
+                if saved[ch.vol] ~= nil then ns.CVars.Set(ch.vol, saved[ch.vol]) end
+            end
+        end
+    end
+    -- With all sound off you heard no music before, and the preset is about to switch sound on:
+    -- fading would play it. Switch it off at once instead. (Called with "sound" popped, so this
+    -- is your own setting.)
+    if C_CVar.GetCVar("Sound_EnableAllSound") == "0" then
+        StopFade()
+        return Off()
+    end
+    Fade(function() return 0 end, Off)
+end
+
+local function MusicIn()
+    local saved = ns.CVars.Saved("music")
+    if not saved then return StopFade() end
+    -- Pop at the end sets the saved values exactly, so a volume you moved meanwhile is kept.
+    Fade(function(ch)
+        return saved[ch.on] == "1" and (tonumber(saved[ch.vol]) or 0) or 0
+    end, function() ns.CVars.Pop("music") end)
+end
+
 local function ApplySound()
     soundGen = soundGen + 1
+    local want = soundOn and ns.active and ns.db.soundPreset
     ns.CVars.Pop("sound")
-    if soundOn and ns.active and ns.db.soundPreset then ns.CVars.Push("sound", SoundCVars()) end
+    if want then
+        MusicOut()
+        ns.CVars.Push("sound", SoundCVars())
+    else
+        MusicIn()
+    end
 end
+
+ns.On("PLAYER_LOGOUT", StopFade)
 
 local function SoundOff()
     if not soundOn then return end

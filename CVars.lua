@@ -22,6 +22,21 @@ local function Set(name, value)
     ns.Print(format("The game didn't allow changing %s (%s).", name, ok and "value didn't stick" or tostring(err)))
     ns.Fire("EZF_CVAR_BLOCKED", name)
 end
+CVars.Set = Set -- for changes made over time (the music fade): the player-change hook skips them
+
+-- Remembers the original values of `names` under `tag` without changing anything.
+function CVars.Save(tag, names)
+    local backup = ns.db.cvarBackup
+    local saved = backup[tag] or {}
+    for _, name in ipairs(names) do
+        if saved[name] == nil then saved[name] = C_CVar.GetCVar(name) end
+    end
+    backup[tag] = saved
+    return saved
+end
+
+function CVars.Saved(tag) return ns.db.cvarBackup[tag] end
+
 
 function CVars.Push(tag, values)
     local backup = ns.db.cvarBackup

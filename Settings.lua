@@ -60,11 +60,14 @@ local function Build()
 
     Header("Sound")
     Check("soundPreset", "Fishing sound preset",
-        "While fishing: music and ambience off, sound effects at max so the splash is easy to hear. Restored as soon as you stop: when you move off, or a few seconds after your last cast.",
+        "While fishing: music and ambience fade out, sound effects at max so the splash is easy to hear. Restored as soon as you stop: when you move off, or a few seconds after your last cast.",
         ApplySession)
     Slider("soundGrace", "Sound back after",
         "How long after your last cast ends (without casting again) your sound comes back. Moving brings it back at once. Too short and the music restarts between casts.",
         0, 30, 1, Whole)
+    Slider("soundFade", "Music fade",
+        "How long music and ambience take to fade out when you start fishing, and back in when you stop. 0 switches them at once.",
+        0, 5, 0.5, function(value) return format("%.1fs", value) end)
     Check("backgroundSound", "Sound in background", "Keep game sound on while WoW isn't the focused window.", ApplySession)
     Check("masterBoost", "Boost master volume", "Also set the master volume while fishing.", ApplySession)
     Slider("masterVolume", "Master volume while fishing", nil, 0.1, 1, 0.05, Percent, ApplySession)

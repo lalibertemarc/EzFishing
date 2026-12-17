@@ -100,6 +100,13 @@ ns.COLOR = {
 -- HUD visibility modes (Settings dropdown values).
 ns.HUD_AUTO, ns.HUD_ALWAYS, ns.HUD_NEVER = 1, 2, 3
 
+-- Channels the fishing sound preset fades out (and back in) instead of switching off at once.
+ns.FADED_SOUND = {
+    { vol = "Sound_MusicVolume",    on = "Sound_EnableMusic" },
+    { vol = "Sound_AmbienceVolume", on = "Sound_EnableAmbience" },
+}
+ns.SOUND_FADE_STEP = 0.03 -- seconds between volume steps while fading
+
 ns.DEFAULTS = {
     -- Casting
     doubleClick = true,
@@ -114,6 +121,8 @@ ns.DEFAULTS = {
     -- Sound preset goes back this many seconds after a cast ends with no new cast (at once if you
     -- move). Long enough to loot and recast without the music restarting between casts.
     soundGrace = 6,
+    -- Music and ambience fade out and back in over this many seconds (0 = switch at once).
+    soundFade = 2,
     -- Helpers
     autoLoot = true,
     smartPole = true,

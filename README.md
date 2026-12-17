@@ -8,7 +8,7 @@ A fishing helper for **WoW Forever**. Bind one key: press it to cast, press it a
 
 - **Cast / Hook key.** One binding casts Fishing. While the bobber is out, the same key becomes Interact and loots the bobber through soft targeting, so you don't have to click it.
 - **Double right-click** in the world to cast (pole equipped). While fishing, a double right-click hooks the bobber.
-- **Fishing sound preset.** While you're fishing, music and ambience are off and sound effects are at max. Your settings come back when you stop (after the idle timeout, in combat, or when the pole comes off).
+- **Fishing sound preset.** While you're fishing, music and ambience fade out and sound effects are at max. Your settings come back when you stop (when you walk off, or a few seconds after your last cast), and the music fades back in.
 - **Auto-loot** while fishing and a **bobber icon** above the bobber.
 - **Lures.** A lure button applies the best lure in your bags. It shows the time left and warns you when it runs out. The Cast key can also apply a lure on its own.
 - **Pole swap.** Equip the best pole in your bags and swap back to your weapons with the button, a key or `/click EzFishingPoleButton` in a macro. The Cast key equips the pole if you forgot, and a reminder tells you which key swaps back when combat starts or you're done.

@@ -1,5 +1,10 @@
 # EzFishing
 
+## v1.0.8
+
+- **Music fades instead of cutting.** When you start fishing, music and ambience now fade out gently, and fade back in when you stop, instead of switching off and on at once.
+- New **Music fade** slider (Sound section of the options, 0–5 seconds, default 2). Set it to 0 to switch them at once as before.
+
 ## v1.0.7
 
 - **Your music comes back right away.** The fishing sound preset now switches back as soon as you stop fishing: the moment you walk off, or a few seconds after your last cast. It no longer waits for the session to time out. Looting and recasting still keep the music off, so it doesn't restart between casts.
