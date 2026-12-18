@@ -64,6 +64,7 @@ ns.On("LOOT_OPENED", function()
             local id = C_Item.GetItemInfoInstant(link)
             local qty = select(3, GetLootSlotInfo(i)) or 1
             if id then
+                if i == 1 then session.last = id end -- the catch itself comes first
                 session.items[id] = (session.items[id] or 0) + qty
                 ns.char.items[id] = (ns.char.items[id] or 0) + qty
             end
@@ -105,7 +106,7 @@ end)
 ---------------------------------------------------------------------------
 -- Reporting
 ---------------------------------------------------------------------------
-local function ItemName(id)
+function Stats.ItemName(id)
     local name = C_Item.GetItemNameByID(id)
     local quality = C_Item.GetItemQualityByID(id)
     if not name then return "item:" .. id end
@@ -119,7 +120,7 @@ function Stats.Top(items, n)
     for id, count in pairs(items) do list[#list + 1] = { id = id, count = count } end
     table.sort(list, function(a, b) return a.count > b.count end)
     local out = {}
-    for i = 1, math.min(n, #list) do out[i] = { ItemName(list[i].id), list[i].count } end
+    for i = 1, math.min(n, #list) do out[i] = { Stats.ItemName(list[i].id), list[i].count } end
     return out
 end
 
@@ -140,7 +141,7 @@ function Stats.Clear()
     wipe(ns.char.items)
     wipe(ns.char.zones)
     ns.char.casts, ns.char.catches, ns.char.biteAvg = 0, 0, nil
-    session.casts, session.catches, session.escapes, session.fishTime = 0, 0, 0, 0
+    session.casts, session.catches, session.escapes, session.fishTime, session.last = 0, 0, 0, 0, nil
     wipe(session.items)
     ns.Fire("EZF_STATS_CHANGED")
 end

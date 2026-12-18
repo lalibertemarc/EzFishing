@@ -15,6 +15,7 @@ A fishing helper for **WoW Forever**. Bind one key: press it to cast, press it a
 - **Catch log.** Catches per session, per zone and all time, catches per hour, getaways, typical bite time, and fishing skill-ups.
 - **Zone hint.** Shows the skill you need for no getaways in this zone: green means you're fine, yellow is close, red means fish will get away.
 - **Compact HUD.** By default it only shows while fishing or holding a pole. Hover it for stats.
+- **Fishing scene with EzCinematic.** With [EzCinematic](https://github.com/lalibertemarc/EzCinematic) installed, turn on its **Fishing scene**: the interface hides itself while you fish, and your keys and fishing sound keep working. A small card shows your catches and lure time instead of the HUD.
 
 ## What it can't do (and why)
 
@@ -55,3 +56,5 @@ Then type `/ezf config` (or Esc > Options > AddOns > EzFishing) and bind **Cast 
 ## License
 
 MIT
+
+Feedback, bug reports and update pings: join the EzAddons Discord, https://discord.com/invite/bZrAYqbsD8

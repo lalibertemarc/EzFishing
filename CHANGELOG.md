@@ -1,5 +1,9 @@
 # EzFishing
 
+## Unreleased
+
+- Works with **EzCinematic**'s new **Fishing scene**: turn it on there and the interface hides itself while you fish, leaving just you, the water and the bobber. EzFishing's own fishing sound and keys keep working as usual.
+
 ## v1.0.8
 
 - **Music fades instead of cutting.** When you start fishing, music and ambience now fade out gently, and fade back in when you stop, instead of switching off and on at once.

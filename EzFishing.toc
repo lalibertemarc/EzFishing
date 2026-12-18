@@ -17,3 +17,4 @@ Gear.lua
 Stats.lua
 HUD.lua
 Settings.lua
+API.lua

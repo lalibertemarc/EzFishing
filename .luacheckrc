@@ -6,6 +6,7 @@ globals = {
     "EzFishingDB",
     "EzFishingCharDB",
     "EzFishing_TogglePole",
+    "EzFishingAPI",
     "_G", -- BINDING_NAME_* labels are set through _G (some contain spaces)
     "SLASH_EZFISHING1",
     "SLASH_EZFISHING2",
@@ -14,7 +15,7 @@ globals = {
 
 read_globals = {
     -- Lua / WoW utility
-    "format", "floor", "wipe", "unpack", "hooksecurefunc",
+    "format", "floor", "wipe", "unpack", "hooksecurefunc", "geterrorhandler",
     -- Frames & UI
     "CreateFrame", "UIParent", "GameTooltip", "DEFAULT_CHAT_FRAME", "ITEM_QUALITY_COLORS",
     "SecureHandlerWrapScript", "PlaySound", "SOUNDKIT",
