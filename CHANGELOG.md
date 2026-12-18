@@ -1,6 +1,6 @@
 # EzFishing
 
-## Unreleased
+## v1.1.0
 
 - Works with **EzCinematic**'s new **Fishing scene**: turn it on there and the interface hides itself while you fish, leaving just you, the water and the bobber. EzFishing's own fishing sound and keys keep working as usual.
 
