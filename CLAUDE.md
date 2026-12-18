@@ -1,0 +1,5 @@
+# EzFishing
+
+Detail for this folder, moved out of the workspace's root `CLAUDE.md` on 2026-12-18. Workspace rules (target clients, layout conventions, workflow, tests, debugging, the Shared code table) stay in `../CLAUDE.md`; its one-line entry for EzFishing stays there too. When EzFishing changes, update this file (and the root entry only if its summary or cross-addon facts change).
+
+**EzFishing** — one-key cast/hook, lures, pole swap, catch stats. `API.lua` (added 2026-12-17, released v1.1.0 2026-12-17): global read-only `EzFishingAPI` — `Register(fn)` → fn(kind, …) for "start"/"cast"/"stop" (reason idle/combat/unequip)/"stats"/"lure" (relays `EZF_MODE_START`/`EZF_CAST_START`/`EZF_MODE_END`/`EZF_STATS_CHANGED`/`EZF_LURE_EXPIRED`; each listener pcall'd, errors to `geterrorhandler()`), `IsActive()` (`ns.active`), `Session()` {casts, catches, escapes, perHour, last (`Stats.ItemName` of `session.last`, the first loot slot), lure}; used by EzCinematic's Fishing scene. Its sound preset is CVars.Push/Pop with a `SetCVar` hook that adopts any change to a pushed CVar as the value to restore — another addon writing volumes during fishing mode corrupts the backup.
