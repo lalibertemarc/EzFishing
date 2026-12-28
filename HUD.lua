@@ -1,7 +1,7 @@
 -- HUD: compact dark bar with Cast / Lure / Pole buttons, skill, zone, lure timer and catch rate.
 --
---  [Cast][Lure][Pole]  Fishing 187/225 +75      Zone 225
---                      Lure 7:32           23 fish, 41/h
+--  [Cast][Lure][Pole]  Fishing 187/225 +75            Zone 225
+--                      Lure 7:32         23 fish, 41/h, 12g/h
 --  [======== cast progress ======|=================]   (| = typical bite time)
 local _, ns = ...
 
@@ -18,7 +18,7 @@ local RED    = { 0.9, 0.2, 0.2 }
 local WHITE8 = "Interface\\Buttons\\WHITE8x8"
 
 local PAD, ICON, GAP = 6, 30, 4
-local WIDTH, HEIGHT = 310, ICON + PAD * 2
+local WIDTH, HEIGHT = 350, ICON + PAD * 2
 
 local hud = CreateFrame("Frame", "EzFishingHUD", UIParent, "BackdropTemplate")
 hud:SetSize(WIDTH, HEIGHT)
@@ -190,9 +190,19 @@ local function UpdateLureAndRate()
 
     local catches = ns.Stats.session.catches
     local rate = ns.Stats.PerHour()
-    if catches ~= shown.catches or rate ~= shown.rate then
-        shown.catches, shown.rate = catches, rate
-        rateText:SetText(rate and format("%d fish, %d/h", catches, rate) or format("%d fish", catches))
+    local rawMoney
+    if rate then
+        rawMoney = ns.Stats.ValuePerHour()
+    else
+        local val = ns.Stats.SessionValue()
+        if val > 0 then rawMoney = val end
+    end
+    local money = rawMoney and ns.Stats.RoundMoney(rawMoney)
+    if catches ~= shown.catches or rate ~= shown.rate or money ~= shown.money then
+        shown.catches, shown.rate, shown.money = catches, rate, money
+        local text = rate and format("%d fish, %d/h", catches, rate) or format("%d fish", catches)
+        if money then text = text .. format(", %s%s", ns.Stats.FormatMoney(money), rate and "/h" or "") end
+        rateText:SetText(text)
     end
 end
 
@@ -297,6 +307,10 @@ TOOLTIPS[hud] = function(tt)
     if s.escapes > 0 then tt:AddDoubleLine("Got away", s.escapes, 1, 1, 1, 1, 0.4, 0.4) end
     local rate = Stats.PerHour()
     if rate then Row(tt, "Catches per hour", rate) end
+    local val = Stats.SessionValue()
+    if val > 0 then Row(tt, "Session value", Stats.FormatMoney(val)) end
+    local vph = Stats.ValuePerHour()
+    if vph then Row(tt, "Gold per hour", Stats.FormatMoney(vph) .. "/h") end
     if Stats.AvgBite() then Row(tt, "Typical bite", format("%.1fs", Stats.AvgBite())) end
     Row(tt, "Fishing time", ns.FormatTime(Stats.FishingTime()))
     TopRows(tt, s.items)
