@@ -175,9 +175,9 @@ ns.On("PLAYER_STARTED_MOVING", function()
 end)
 
 ---------------------------------------------------------------------------
--- Best lure / food / pole in the bags, rescanned only when bags, equipment, skill or level change
+-- Best lure / pole in the bags, rescanned only when bags, equipment or skill change
 ---------------------------------------------------------------------------
-local bestLure, bestFood, bestPole, dirty = nil, nil, nil, true
+local bestLure, bestPole, dirty = nil, nil, true
 
 local function Rescan()
     dirty = false
@@ -186,14 +186,6 @@ local function Rescan()
     for _, lure in ipairs(ns.LURES) do
         if ns.ItemCount(lure.id) > 0 and (not rank or rank >= lure.req) then
             bestLure = lure
-            break
-        end
-    end
-    local level = UnitLevel("player")
-    bestFood = nil
-    for _, food in ipairs(ns.FOODS) do
-        if ns.ItemCount(food.id) > 0 and level >= food.level then
-            bestFood = food
             break
         end
     end
@@ -217,8 +209,10 @@ function Gear.BestLure()
 end
 
 function Gear.BestFood()
-    if dirty then Rescan() end
-    return bestFood
+    local level = UnitLevel("player")
+    for _, food in ipairs(ns.FOODS) do
+        if level >= food.level and ns.ItemCount(food.id) > 0 then return food end
+    end
 end
 
 -- Returns the itemID of the best fishing pole in the bags.
@@ -244,35 +238,36 @@ end
 ---------------------------------------------------------------------------
 -- Lure and food buttons and expiry warnings
 ---------------------------------------------------------------------------
-local lureBtn = CreateFrame("Button", "EzFishingLureButton", UIParent, "SecureActionButtonTemplate")
-lureBtn:RegisterForClicks("AnyUp", "AnyDown")
-Gear.lureButton = lureBtn
-
-local foodBtn = CreateFrame("Button", "EzFishingFoodButton", UIParent, "SecureActionButtonTemplate")
-foodBtn:RegisterForClicks("AnyUp", "AnyDown")
-Gear.foodButton = foodBtn
-
 local function SetMacro(btn, macro)
     if btn:GetAttribute("macrotext") == macro then return end
     btn:SetAttribute("type", macro and "macro" or nil)
     btn:SetAttribute("macrotext", macro)
 end
 
-local function UpdateButtons()
+local lureBtn = CreateFrame("Button", "EzFishingLureButton", UIParent, "SecureActionButtonTemplate")
+lureBtn:RegisterForClicks("AnyUp", "AnyDown")
+Gear.lureButton = lureBtn
+
+local foodBtn = CreateFrame("Button", "EzFishingFoodButton", UIParent, "SecureActionButtonTemplate")
+foodBtn:RegisterForClicks("AnyUp", "AnyDown")
+foodBtn:SetScript("PreClick", function(self)
+    if not InCombatLockdown() then SetMacro(self, Gear.FoodMacro()) end
+end)
+Gear.foodButton = foodBtn
+
+local function UpdateLureButton()
     SetMacro(lureBtn, Gear.LureMacro())
-    SetMacro(foodBtn, Gear.FoodMacro())
 end
 
 local function OnGearChanged()
     dirty = true
-    ns.OutOfCombat(UpdateButtons)
+    ns.OutOfCombat(UpdateLureButton)
     ns.Fire("EZF_GEAR_CHANGED")
 end
 
 ns.On("EZF_READY", OnGearChanged)
 ns.On("BAG_UPDATE_DELAYED", OnGearChanged)
 ns.On("EZF_SKILL_CHANGED", OnGearChanged)
-ns.On("PLAYER_LEVEL_UP", OnGearChanged)
 -- The weapons in hand are remembered on every change while no pole is equipped (and kept after
 -- swapping back), so the swap back also works when the pole was put on by hand from the bags.
 ns.On("PLAYER_LOGIN", function()
