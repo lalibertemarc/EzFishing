@@ -79,6 +79,24 @@ local function ReadLure()
     end
 end
 
+local function AuraExpires(spellID)
+    local aura = C_UnitAuras.GetPlayerAuraBySpellID(spellID)
+    if not aura or issecret(aura) then return nil end
+    local exp = aura.expirationTime
+    if not exp or issecret(exp) or exp <= 0 then return nil end
+    return exp
+end
+
+local function ReadFood()
+    local buffExp = AuraExpires(ns.FOOD_BUFF)
+    local eatExp
+    for _, spellID in ipairs(ns.FOOD_EATING) do
+        eatExp = AuraExpires(spellID)
+        if eatExp then break end
+    end
+    return buffExp, eatExp
+end
+
 local function ReadSkill()
     if C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID then
         local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, ns.FISHING_SKILL_LINE)
@@ -96,7 +114,7 @@ local function ReadSkill()
 end
 
 ---------------------------------------------------------------------------
--- Cached lure and skill: those APIs build a new table per call, so read them on events only
+-- Cached lure, food and skill: those APIs build a new table per call, so read them on events only
 ---------------------------------------------------------------------------
 local LURE_RESYNC = 10 -- re-read now and then in case an event was missed
 local lureExpires, lureReadAt = nil, -math.huge
@@ -112,9 +130,29 @@ function ns.LureTimeLeft()
     return left and left > 0 and left or nil
 end
 
+local foodExpires, eatingExpires, foodReadAt = nil, nil, -math.huge
+
+local function SyncFood(now)
+    foodExpires, eatingExpires = ReadFood()
+    foodReadAt = now
+end
+
+function ns.FoodTimeLeft()
+    local now = GetTime()
+    if now - foodReadAt > LURE_RESYNC then SyncFood(now) end
+    local left = foodExpires and foodExpires - now
+    return left and left > 0 and left or nil
+end
+
+function ns.IsEatingFood()
+    local now = GetTime()
+    if now - foodReadAt > LURE_RESYNC then SyncFood(now) end
+    return eatingExpires ~= nil and eatingExpires > now
+end
+
 local skillRank, skillMax, skillMod
 
--- Returns rank, maxRank, modifier (pole + lure bonus) or nil if Fishing isn't learned.
+-- Returns rank, maxRank, modifier (pole + lure + food bonus) or nil if Fishing isn't learned.
 function ns.FishingSkill()
     return skillRank, skillMax, skillMod
 end
@@ -126,6 +164,17 @@ local function RefreshSkill()
     ns.Fire("EZF_SKILL_CHANGED")
 end
 
+local function RefreshFood()
+    local prevFood, prevEat = foodExpires, eatingExpires
+    SyncFood(GetTime())
+    if foodExpires ~= prevFood then
+        RefreshSkill()
+        ns.Fire("EZF_FOOD_CHANGED")
+    elseif (eatingExpires ~= nil) ~= (prevEat ~= nil) then
+        ns.Fire("EZF_FOOD_CHANGED")
+    end
+end
+
 local function InvalidateLure() lureReadAt = -math.huge end
 
 local function OnGearChanged()
@@ -133,7 +182,13 @@ local function OnGearChanged()
     RefreshSkill()
 end
 
+local playerAuraFrame = CreateFrame("Frame")
+playerAuraFrame:RegisterUnitEvent("UNIT_AURA", "player")
+playerAuraFrame:SetScript("OnEvent", RefreshFood)
+
 ns.On("PLAYER_LOGIN", RefreshSkill)
+ns.On("PLAYER_LOGIN", RefreshFood)
+ns.On("PLAYER_ENTERING_WORLD", RefreshFood)
 ns.On("SKILL_LINES_CHANGED", RefreshSkill)
 ns.On("PLAYER_EQUIPMENT_CHANGED", OnGearChanged)
 ns.On("WEAPON_ENCHANT_CHANGED", OnGearChanged)
@@ -339,6 +394,9 @@ local COMMANDS = {
         end
         ns.Print(format("Fishing: %s, soft target: %s, target: %s", tostring(ns.IsFishing()),
             tostring(UnitName("softinteract") or "none"), tostring(UnitName("target") or "none")))
+        local food, left = ns.Gear.BestFood(), ns.FoodTimeLeft()
+        ns.Print(format("Food: best=%s, buff=%s, eating=%s", tostring(food and food.id or "none"),
+            left and ns.FormatTime(left) or "none", tostring(ns.IsEatingFood())))
     end,
 }
 

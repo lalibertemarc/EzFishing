@@ -1,4 +1,4 @@
--- Gear and comfort: fishing sound preset, auto-loot, lures, pole swap.
+-- Gear and comfort: fishing sound preset, auto-loot, lures, fishing food, pole swap.
 local _, ns = ...
 
 local Gear = {}
@@ -175,9 +175,9 @@ ns.On("PLAYER_STARTED_MOVING", function()
 end)
 
 ---------------------------------------------------------------------------
--- Best lure / pole in the bags, rescanned only when bags, equipment or skill change
+-- Best lure / food / pole in the bags, rescanned only when bags, equipment, skill or level change
 ---------------------------------------------------------------------------
-local bestLure, bestPole, dirty = nil, nil, true
+local bestLure, bestFood, bestPole, dirty = nil, nil, nil, true
 
 local function Rescan()
     dirty = false
@@ -186,6 +186,14 @@ local function Rescan()
     for _, lure in ipairs(ns.LURES) do
         if ns.ItemCount(lure.id) > 0 and (not rank or rank >= lure.req) then
             bestLure = lure
+            break
+        end
+    end
+    local level = UnitLevel("player")
+    bestFood = nil
+    for _, food in ipairs(ns.FOODS) do
+        if ns.ItemCount(food.id) > 0 and level >= food.level then
+            bestFood = food
             break
         end
     end
@@ -208,6 +216,11 @@ function Gear.BestLure()
     return bestLure
 end
 
+function Gear.BestFood()
+    if dirty then Rescan() end
+    return bestFood
+end
+
 -- Returns the itemID of the best fishing pole in the bags.
 function Gear.BestPole()
     if dirty then Rescan() end
@@ -221,29 +234,81 @@ function Gear.LureMacro()
     return lure.macro
 end
 
+function Gear.FoodMacro()
+    local food = Gear.BestFood()
+    if not food then return nil end
+    food.macro = food.macro or format("/use item:%d", food.id)
+    return food.macro
+end
+
 ---------------------------------------------------------------------------
--- Lure button and expiry warning
+-- Lure and food buttons, shared keybind button, and expiry warnings
 ---------------------------------------------------------------------------
 local lureBtn = CreateFrame("Button", "EzFishingLureButton", UIParent, "SecureActionButtonTemplate")
 lureBtn:RegisterForClicks("AnyUp", "AnyDown")
 Gear.lureButton = lureBtn
 
-local function UpdateLureButton()
-    local macro = Gear.LureMacro()
-    if lureBtn:GetAttribute("macrotext") == macro then return end
-    lureBtn:SetAttribute("type", macro and "macro" or nil)
-    lureBtn:SetAttribute("macrotext", macro)
+local foodBtn = CreateFrame("Button", "EzFishingFoodButton", UIParent, "SecureActionButtonTemplate")
+foodBtn:RegisterForClicks("AnyUp", "AnyDown")
+Gear.foodButton = foodBtn
+
+-- Keys bound to "Apply lure / fishing food" click buffBtn so HUD mouse clicks stay separate
+-- while one keyboard key refreshes both buffs (waiting out the 10s seated meal before Well Fed).
+local buffBtn = CreateFrame("Button", "EzFishingBuffButton", UIParent, "SecureActionButtonTemplate")
+buffBtn:RegisterForClicks("AnyUp", "AnyDown")
+
+local function SetMacro(btn, macro)
+    if btn:GetAttribute("macrotext") == macro and (btn:GetAttribute("type") ~= nil) == (macro ~= nil) then return end
+    btn:SetAttribute("type", macro and "macro" or nil)
+    btn:SetAttribute("macrotext", macro)
+end
+
+local function ChooseBuffMacro()
+    local foodLeft = ns.FoodTimeLeft()
+    if ns.IsEatingFood() and not foodLeft then return nil end
+    local foodMacro = Gear.FoodMacro()
+    local pole = ns.PoleEquipped()
+    local lureMacro = pole and Gear.LureMacro() or nil
+    local lureLeft = pole and ns.LureTimeLeft() or nil
+
+    if foodMacro and not foodLeft then return foodMacro end
+    if lureMacro and not lureLeft then return lureMacro end
+    if foodMacro and lureMacro then
+        return foodLeft <= lureLeft and foodMacro or lureMacro
+    end
+    if lureMacro then return lureMacro end
+    if foodMacro and ((lureLeft and foodLeft <= lureLeft) or foodLeft < 60) then
+        return foodMacro
+    end
+    return nil
+end
+
+local function UpdateBuffButton()
+    SetMacro(buffBtn, ChooseBuffMacro())
+end
+
+buffBtn:SetScript("PreClick", function()
+    if not InCombatLockdown() then UpdateBuffButton() end
+end)
+
+local function UpdateConsumableButtons()
+    SetMacro(lureBtn, Gear.LureMacro())
+    SetMacro(foodBtn, Gear.FoodMacro())
+    UpdateBuffButton()
 end
 
 local function OnGearChanged()
     dirty = true
-    ns.OutOfCombat(UpdateLureButton)
+    ns.OutOfCombat(UpdateConsumableButtons)
     ns.Fire("EZF_GEAR_CHANGED")
 end
 
 ns.On("EZF_READY", OnGearChanged)
 ns.On("BAG_UPDATE_DELAYED", OnGearChanged)
 ns.On("EZF_SKILL_CHANGED", OnGearChanged)
+ns.On("PLAYER_LEVEL_UP", OnGearChanged)
+ns.On("EZF_FOOD_CHANGED", function() ns.OutOfCombat(UpdateBuffButton) end)
+ns.On("WEAPON_ENCHANT_CHANGED", function() ns.OutOfCombat(UpdateBuffButton) end)
 -- The weapons in hand are remembered on every change while no pole is equipped (and kept after
 -- swapping back), so the swap back also works when the pole was put on by hand from the bags.
 ns.On("PLAYER_LOGIN", function()
@@ -256,8 +321,8 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     OnGearChanged()
 end)
 
--- Warn once when the lure runs out mid-session.
-local hadLure = false
+-- Warn once when the lure or food buff runs out mid-session.
+local hadLure, hadFood = false, false
 ns.On("EZF_TICK", function()
     local left = ns.LureTimeLeft()
     if hadLure and not left and ns.active and ns.PoleEquipped() and ns.db.lureWarning then
@@ -266,6 +331,15 @@ ns.On("EZF_TICK", function()
         ns.Fire("EZF_LURE_EXPIRED")
     end
     hadLure = left ~= nil
+
+    local food = ns.FoodTimeLeft()
+    local eating = ns.IsEatingFood()
+    if hadFood and not food and not eating and ns.active and ns.PoleEquipped() and ns.db.foodWarning then
+        ns.Print(ns.COLOR.bad .. "Food buff expired.|r")
+        PlaySound(SOUNDKIT.RAID_WARNING)
+        ns.Fire("EZF_FOOD_EXPIRED")
+    end
+    hadFood = food ~= nil or (hadFood and eating)
 end)
 
 ---------------------------------------------------------------------------
@@ -384,18 +458,23 @@ end)
 -- Keys bound to "Swap pole / weapons" click the button instead of running the binding's Lua.
 -- Override bindings are protected in combat; only reapplied when the keys change, since setting
 -- them fires UPDATE_BINDINGS again.
-local boundKeys = ""
-local function BindPoleKeys()
-    local keys = { GetBindingKey("EZFISHING_POLE") }
+local boundPoleKeys, boundBuffKeys = "", ""
+local function BindOverride(action, btn, prev)
+    local keys = { GetBindingKey(action) }
     local list = table.concat(keys, " ")
-    if list == boundKeys then return end
-    boundKeys = list
-    ClearOverrideBindings(poleBtn)
-    for _, key in ipairs(keys) do SetOverrideBindingClick(poleBtn, false, key, poleBtn:GetName()) end
+    if list == prev then return prev end
+    ClearOverrideBindings(btn)
+    for _, key in ipairs(keys) do SetOverrideBindingClick(btn, false, key, btn:GetName()) end
+    return list
 end
 
-ns.On("EZF_READY", function() ns.OutOfCombat(BindPoleKeys) end)
-ns.On("UPDATE_BINDINGS", function() ns.OutOfCombat(BindPoleKeys) end)
+local function BindActionKeys()
+    boundPoleKeys = BindOverride("EZFISHING_POLE", poleBtn, boundPoleKeys)
+    boundBuffKeys = BindOverride(ns.BINDING_LURE, buffBtn, boundBuffKeys)
+end
+
+ns.On("EZF_READY", function() ns.OutOfCombat(BindActionKeys) end)
+ns.On("UPDATE_BINDINGS", function() ns.OutOfCombat(BindActionKeys) end)
 
 local function KeyText()
     local key = GetBindingKey("EZFISHING_POLE")

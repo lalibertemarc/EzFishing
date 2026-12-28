@@ -24,7 +24,7 @@ read_globals = {
     "MinimalSliderWithSteppersMixin",
     -- Namespaced APIs
     "C_Spell", "C_Item", "C_Container", "C_CVar", "C_SkillInfo", "C_PaperDollInfo",
-    "C_Timer", "C_Map", "issecretvalue", "Enum",
+    "C_UnitAuras", "C_Timer", "C_Map", "issecretvalue", "Enum",
     -- Constants
     "INVSLOT_MAINHAND", "INVSLOT_OFFHAND", "NUM_BAG_SLOTS", "ERR_FISH_ESCAPED",
     -- Global APIs
@@ -35,5 +35,5 @@ read_globals = {
     "IsShiftKeyDown", "IsMouseButtonDown", "IsMounted", "IsFlying", "IsFalling", "IsSwimming", "IsSubmerged",
     "IsPlayerMoving", "IsStealthed", "HasFullControl",
     "GetBindingKey", "GetBindingText", "SetOverrideBinding", "SetOverrideBindingClick", "ClearOverrideBindings",
-    "UnitName", "IsFishingLoot", "GetNumLootItems", "GetLootSlotLink", "GetLootSlotInfo",
+    "UnitName", "UnitLevel", "IsFishingLoot", "GetNumLootItems", "GetLootSlotLink", "GetLootSlotInfo",
 }

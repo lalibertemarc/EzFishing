@@ -1,4 +1,4 @@
--- EzFishing static data. Edit lures, poles and zone requirements here.
+-- EzFishing static data. Edit lures, foods, poles and zone requirements here.
 local _, ns = ...
 
 ns.FISHING_SKILL_LINE = 356
@@ -21,6 +21,19 @@ ns.LURES = {
     { id = 6529, bonus = 25,  req = 1 },   -- Shiny Bauble
 }
 
+-- Cooked fish that grant Forever's Fishing Well Fed buff (15m after 10s seated), best bonus first.
+-- Filet of Redgill precedes Spinefin Halibut at +18 so the cheaper lv35 fish is used first.
+ns.FOODS = {
+    { id = 13930, bonus = 18, level = 35 }, -- Filet of Redgill
+    { id = 8957,  bonus = 18, level = 45 }, -- Spinefin Halibut
+    { id = 4594,  bonus = 12, level = 25 }, -- Rockscale Cod
+    { id = 4593,  bonus = 8,  level = 15 }, -- Bristle Whisker Catfish
+    { id = 5476,  bonus = 5,  level = 5 },  -- Fillet of Frenzy
+    { id = 6316,  bonus = 3,  level = 5 },  -- Loch Frenzy Delight
+}
+ns.FOOD_BUFF = 1249521 -- Forever's Fishing "Well Fed" aura across all tiers
+ns.FOOD_EATING = { 1249502, 1249505, 1249508, 1249511, 1249514, 1249517 } -- "Nutritious Food" seated auras
+
 -- Fishing pole skill bonus, used to pick the best pole in your bags. Unknown poles count as 0.
 ns.POLE_BONUS = {
     [6256]  = 0,  -- Fishing Pole
@@ -32,7 +45,7 @@ ns.POLE_BONUS = {
     [19970] = 35, -- Arcanite Fishing Pole
 }
 
--- Effective fishing skill (skill + pole + lure) needed so fish never get away. Classic values.
+-- Effective fishing skill (skill + pole + lure + food) needed so fish never get away. Classic values.
 -- Keyed by IDs, not names, so every client language works (zone names come back translated).
 -- IDs from Forever 1.60.1.70707's UiMap, Map and AreaTable tables on wago.tools.
 
@@ -79,14 +92,15 @@ ns.SUBZONE_SKILL = {
 
 -- Key bindings from Bindings.xml with their labels (shown on the Key Bindings page).
 ns.BINDING_CAST = "CLICK EzFishingCastButton:LeftButton"
+ns.BINDING_LURE = "CLICK EzFishingLureButton:LeftButton"
 ns.BINDINGS = {
     { action = ns.BINDING_CAST, label = "Cast / Hook" },
-    { action = "CLICK EzFishingLureButton:LeftButton", label = "Apply best lure" },
+    { action = ns.BINDING_LURE, label = "Apply lure / fishing food" },
     { action = "EZFISHING_POLE", label = "Swap pole / weapons" },
 }
 
--- Items whose icons stand in on the HUD when you have no lure / pole.
-ns.PLACEHOLDER_LURE, ns.PLACEHOLDER_POLE = 6529, 6256
+-- Items whose icons stand in on the HUD when you have no lure / food / pole.
+ns.PLACEHOLDER_LURE, ns.PLACEHOLDER_FOOD, ns.PLACEHOLDER_POLE = 6529, 6316, 6256
 
 -- Chat and HUD color codes.
 ns.COLOR = {
@@ -128,6 +142,7 @@ ns.DEFAULTS = {
     smartPole = true,
     smartLure = false,
     lureWarning = true,
+    foodWarning = true,
     swapBackCombat = true,
     swapBackOnEnd = false,
     idleTimeout = 60,
