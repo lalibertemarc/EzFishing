@@ -18,7 +18,7 @@ local RED    = { 0.9, 0.2, 0.2 }
 local WHITE8 = "Interface\\Buttons\\WHITE8x8"
 
 local PAD, ICON, GAP = 6, 30, 4
-local WIDTH, HEIGHT = 400, ICON + PAD * 2
+local WIDTH, HEIGHT = 380, ICON + PAD * 2
 
 local hud = CreateFrame("Frame", "EzFishingHUD", UIParent, "BackdropTemplate")
 hud:SetSize(WIDTH, HEIGHT)
@@ -177,16 +177,17 @@ end
 
 local NO_LURE, NO_LURE_WARN = COLOR.dim .. "No lure|r", COLOR.bad .. "No lure|r"
 local NO_FOOD, NO_FOOD_WARN = COLOR.dim .. "No food|r", COLOR.bad .. "No food|r"
-local EATING_TEXT = COLOR.accent .. "Eating...|r"
 
 local function UpdateLureAndRate()
     if not hud:IsShown() then return end
     local left = ns.PoleEquipped() and ns.LureTimeLeft()
-    -- Whole seconds, or a negative code for the missing / eating states.
-    local lureKey = left and floor(left + 0.5) or ((ns.active and ns.db.lureWarning) and -2 or -1)
     local foodLeft = ns.FoodTimeLeft()
+    -- Food warnings stay armed for this HUD open session even after the last fish is eaten.
+    if foodLeft or ns.Gear.BestFood() then ns.foodArmed = true end
+    -- Whole seconds, or a negative code for the two missing states.
+    local lureKey = left and floor(left + 0.5) or ((ns.active and ns.db.lureWarning) and -2 or -1)
     local foodKey = foodLeft and floor(foodLeft + 0.5)
-        or (ns.IsEatingFood() and -3 or ((ns.active and ns.db.foodWarning) and -2 or -1))
+        or ((ns.active and ns.foodArmed and ns.db.foodWarning) and -2 or -1)
 
     if lureKey ~= shown.lure or foodKey ~= shown.food then
         shown.lure, shown.food = lureKey, foodKey
@@ -195,7 +196,7 @@ local function UpdateLureAndRate()
             or (lureKey == -2 and NO_LURE_WARN or NO_LURE)
         local foodPart = foodLeft
             and format("%sFood %s|r", foodLeft < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(foodLeft))
-            or (foodKey == -3 and EATING_TEXT or (foodKey == -2 and NO_FOOD_WARN or NO_FOOD))
+            or (foodKey == -2 and NO_FOOD_WARN or NO_FOOD)
         lureText:SetText(lurePart .. ", " .. foodPart)
     end
 
@@ -273,8 +274,6 @@ TOOLTIPS[lureBtn] = function(tt)
     end
     local left = ns.PoleEquipped() and ns.LureTimeLeft()
     if left then tt:AddLine("Current lure: " .. ns.FormatTime(left) .. " left", 1, 1, 1) end
-    local key = GetBindingKey(ns.BINDING_LURE)
-    if key then Note(tt, format("Key %s refreshes food and lure.", GetBindingText(key))) end
 end
 
 TOOLTIPS[foodBtn] = function(tt)
@@ -287,13 +286,7 @@ TOOLTIPS[foodBtn] = function(tt)
         Note(tt, "No usable fishing food in your bags.")
     end
     local left = ns.FoodTimeLeft()
-    if left then
-        tt:AddLine("Current food buff: " .. ns.FormatTime(left) .. " left", 1, 1, 1)
-    elseif ns.IsEatingFood() then
-        Note(tt, "Eating now (10s seated for Well Fed).")
-    end
-    local key = GetBindingKey(ns.BINDING_LURE)
-    if key then Note(tt, format("Key %s refreshes food and lure.", GetBindingText(key))) end
+    if left then tt:AddLine("Current food buff: " .. ns.FormatTime(left) .. " left", 1, 1, 1) end
 end
 
 -- A saved weapon link as shown text. Links saved before the item had loaded have an empty name
@@ -380,8 +373,10 @@ end
 
 local function Refresh()
     local mode = ns.db.hudMode
+    local show = mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped()))
+    if not show then ns.foodArmed = false end
     hud:SetScale(ns.db.scale)
-    hud:SetShown(mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped())))
+    hud:SetShown(show)
     UpdateSkill()
     UpdateLureAndRate()
     UpdateButtons()

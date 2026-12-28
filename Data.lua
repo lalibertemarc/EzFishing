@@ -21,7 +21,7 @@ ns.LURES = {
     { id = 6529, bonus = 25,  req = 1 },   -- Shiny Bauble
 }
 
--- Cooked fish that grant Forever's Fishing Well Fed buff (15m after 10s seated), best bonus first.
+-- Cooked fish that grant Forever's Fishing Well Fed buff (15m), best bonus first.
 -- Filet of Redgill precedes Spinefin Halibut at +18 so the cheaper lv35 fish is used first.
 ns.FOODS = {
     { id = 13930, bonus = 18, level = 35 }, -- Filet of Redgill
@@ -31,8 +31,7 @@ ns.FOODS = {
     { id = 5476,  bonus = 5,  level = 5 },  -- Fillet of Frenzy
     { id = 6316,  bonus = 3,  level = 5 },  -- Loch Frenzy Delight
 }
-ns.FOOD_BUFF = 1249521 -- Forever's Fishing "Well Fed" aura across all tiers
-ns.FOOD_EATING = { 1249502, 1249505, 1249508, 1249511, 1249514, 1249517 } -- "Nutritious Food" seated auras
+ns.FOOD_BUFF = 1249521 -- Forever's shared Fishing "Well Fed" aura
 
 -- Fishing pole skill bonus, used to pick the best pole in your bags. Unknown poles count as 0.
 ns.POLE_BONUS = {
@@ -92,10 +91,10 @@ ns.SUBZONE_SKILL = {
 
 -- Key bindings from Bindings.xml with their labels (shown on the Key Bindings page).
 ns.BINDING_CAST = "CLICK EzFishingCastButton:LeftButton"
-ns.BINDING_LURE = "CLICK EzFishingLureButton:LeftButton"
 ns.BINDINGS = {
     { action = ns.BINDING_CAST, label = "Cast / Hook" },
-    { action = ns.BINDING_LURE, label = "Apply lure / fishing food" },
+    { action = "CLICK EzFishingLureButton:LeftButton", label = "Apply best lure" },
+    { action = "CLICK EzFishingFoodButton:LeftButton", label = "Eat fishing food" },
     { action = "EZFISHING_POLE", label = "Swap pole / weapons" },
 }
 

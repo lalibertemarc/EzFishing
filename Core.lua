@@ -79,22 +79,11 @@ local function ReadLure()
     end
 end
 
-local function AuraExpires(spellID)
-    local aura = C_UnitAuras.GetPlayerAuraBySpellID(spellID)
+local function ReadFood()
+    local aura = C_UnitAuras.GetPlayerAuraBySpellID(ns.FOOD_BUFF)
     if not aura or issecret(aura) then return nil end
     local exp = aura.expirationTime
-    if not exp or issecret(exp) or exp <= 0 then return nil end
-    return exp
-end
-
-local function ReadFood()
-    local buffExp = AuraExpires(ns.FOOD_BUFF)
-    local eatExp
-    for _, spellID in ipairs(ns.FOOD_EATING) do
-        eatExp = AuraExpires(spellID)
-        if eatExp then break end
-    end
-    return buffExp, eatExp
+    return exp and not issecret(exp) and exp > 0 and exp or nil
 end
 
 local function ReadSkill()
@@ -130,24 +119,11 @@ function ns.LureTimeLeft()
     return left and left > 0 and left or nil
 end
 
-local foodExpires, eatingExpires, foodReadAt = nil, nil, -math.huge
-
-local function SyncFood(now)
-    foodExpires, eatingExpires = ReadFood()
-    foodReadAt = now
-end
+local foodExpires
 
 function ns.FoodTimeLeft()
-    local now = GetTime()
-    if now - foodReadAt > LURE_RESYNC then SyncFood(now) end
-    local left = foodExpires and foodExpires - now
+    local left = foodExpires and foodExpires - GetTime()
     return left and left > 0 and left or nil
-end
-
-function ns.IsEatingFood()
-    local now = GetTime()
-    if now - foodReadAt > LURE_RESYNC then SyncFood(now) end
-    return eatingExpires ~= nil and eatingExpires > now
 end
 
 local skillRank, skillMax, skillMod
@@ -165,14 +141,11 @@ local function RefreshSkill()
 end
 
 local function RefreshFood()
-    local prevFood, prevEat = foodExpires, eatingExpires
-    SyncFood(GetTime())
-    if foodExpires ~= prevFood then
-        RefreshSkill()
-        ns.Fire("EZF_FOOD_CHANGED")
-    elseif (eatingExpires ~= nil) ~= (prevEat ~= nil) then
-        ns.Fire("EZF_FOOD_CHANGED")
-    end
+    local nextExp = ReadFood()
+    if nextExp == foodExpires then return end
+    foodExpires = nextExp
+    RefreshSkill()
+    ns.Fire("EZF_FOOD_CHANGED")
 end
 
 local function InvalidateLure() lureReadAt = -math.huge end
@@ -394,9 +367,6 @@ local COMMANDS = {
         end
         ns.Print(format("Fishing: %s, soft target: %s, target: %s", tostring(ns.IsFishing()),
             tostring(UnitName("softinteract") or "none"), tostring(UnitName("target") or "none")))
-        local food, left = ns.Gear.BestFood(), ns.FoodTimeLeft()
-        ns.Print(format("Food: best=%s, buff=%s, eating=%s", tostring(food and food.id or "none"),
-            left and ns.FormatTime(left) or "none", tostring(ns.IsEatingFood())))
     end,
 }
 

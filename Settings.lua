@@ -79,7 +79,7 @@ local function Build()
     Check("smartLure", "Cast key applies a lure",
         "If the pole has no lure, the Cast key applies the best lure in your bags before casting.")
     Check("lureWarning", "Warn when the lure expires")
-    Check("foodWarning", "Warn when fishing food expires")
+    Check("foodWarning", "Warn when fishing food expires", nil, RefreshHUD)
     Check("swapBackCombat", "Remind me to swap back in combat",
         "When combat starts with the pole in hand, say which key puts your weapons back. (Addons can't swap gear on their own.)")
     Check("swapBackOnEnd", "Remind me to swap back when done",
