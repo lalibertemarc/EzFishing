@@ -65,14 +65,15 @@ StyleIcon(lureBtn, 2)
 
 local foodBtn = ns.Gear.foodButton
 StyleIcon(foodBtn, 3)
+foodBtn:Hide()
 
 local poleBtn = ns.Gear.poleButton
-StyleIcon(poleBtn, 4)
+StyleIcon(poleBtn, 3)
 
 ---------------------------------------------------------------------------
 -- Text
 ---------------------------------------------------------------------------
-local TEXT_LEFT = PAD + 4 * ICON + 3 * GAP + 10
+local TEXT_LEFT = PAD + 3 * ICON + 2 * GAP + 10
 
 local function Text(point, x, y, justify)
     local fs = hud:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -177,27 +178,41 @@ end
 
 local NO_LURE, NO_LURE_WARN = COLOR.dim .. "No lure|r", COLOR.bad .. "No lure|r"
 local NO_FOOD, NO_FOOD_WARN = COLOR.dim .. "No food|r", COLOR.bad .. "No food|r"
+local foodShown = false
+
+local function SetFoodShown(on)
+    if on == foodShown then return end
+    foodShown = on
+    local cols = on and 4 or 3
+    local textLeft = PAD + cols * ICON + (cols - 1) * GAP + 10
+    foodBtn:SetShown(on)
+    poleBtn:SetPoint("LEFT", hud, "LEFT", PAD + (cols - 1) * (ICON + GAP), 0)
+    skillText:SetPoint("TOPLEFT", hud, "TOPLEFT", textLeft, -PAD - 3)
+    lureText:SetPoint("BOTTOMLEFT", hud, "BOTTOMLEFT", textLeft, PAD + 4)
+end
 
 local function UpdateLureAndRate()
     if not hud:IsShown() then return end
     local left = ns.PoleEquipped() and ns.LureTimeLeft()
-    local foodLeft = ns.FoodTimeLeft()
-    -- Food warnings stay armed for this HUD open session even after the last fish is eaten.
-    if foodLeft or ns.Gear.BestFood() then ns.foodArmed = true end
-    -- Whole seconds, or a negative code for the two missing states.
+    local foodLeft = foodShown and ns.FoodTimeLeft()
+    -- Whole seconds, or a negative code for hidden / missing states.
     local lureKey = left and floor(left + 0.5) or ((ns.active and ns.db.lureWarning) and -2 or -1)
-    local foodKey = foodLeft and floor(foodLeft + 0.5)
-        or ((ns.active and ns.foodArmed and ns.db.foodWarning) and -2 or -1)
+    local foodKey = not foodShown and -3
+        or (foodLeft and floor(foodLeft + 0.5) or ((ns.active and ns.db.foodWarning) and -2 or -1))
 
     if lureKey ~= shown.lure or foodKey ~= shown.food then
         shown.lure, shown.food = lureKey, foodKey
         local lurePart = left
             and format("%sLure %s|r", left < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(left))
             or (lureKey == -2 and NO_LURE_WARN or NO_LURE)
-        local foodPart = foodLeft
-            and format("%sFood %s|r", foodLeft < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(foodLeft))
-            or (foodKey == -2 and NO_FOOD_WARN or NO_FOOD)
-        lureText:SetText(lurePart .. ", " .. foodPart)
+        if not foodShown then
+            lureText:SetText(lurePart)
+        else
+            local foodPart = foodLeft
+                and format("%sFood %s|r", foodLeft < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(foodLeft))
+                or (foodKey == -2 and NO_FOOD_WARN or NO_FOOD)
+            lureText:SetText(lurePart .. ", " .. foodPart)
+        end
     end
 
     local catches = ns.Stats.session.catches
@@ -220,9 +235,11 @@ local function UpdateButtons()
     SetIcon(lureBtn, lure and lure.id or ns.PLACEHOLDER_LURE, lure)
     lureBtn.count:SetText(lure and ns.ItemCount(lure.id) or "")
 
-    local food = ns.Gear.BestFood()
-    SetIcon(foodBtn, food and food.id or ns.PLACEHOLDER_FOOD, food)
-    foodBtn.count:SetText(food and ns.ItemCount(food.id) or "")
+    if foodShown then
+        local food = ns.Gear.BestFood()
+        SetIcon(foodBtn, food and food.id or ns.PLACEHOLDER_FOOD, food)
+        foodBtn.count:SetText(food and ns.ItemCount(food.id) or "")
+    end
 
     -- Pole equipped: show the weapon you'd swap back to. Otherwise: the pole you'd equip.
     if ns.PoleEquipped() then
@@ -374,7 +391,13 @@ end
 local function Refresh()
     local mode = ns.db.hudMode
     local show = mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped()))
-    if not show then ns.foodArmed = false end
+    -- Food slot and warnings stay active for this HUD open session even after the last fish is eaten.
+    if not show then
+        ns.foodArmed = false
+    elseif ns.FoodTimeLeft() or ns.Gear.BestFood() then
+        ns.foodArmed = true
+    end
+    SetFoodShown(show and ns.foodArmed == true)
     hud:SetScale(ns.db.scale)
     hud:SetShown(show)
     UpdateSkill()
@@ -408,7 +431,14 @@ ns.On("EZF_READY", HUD.ApplyPosition)
 ns.On("PLAYER_LOGIN", HUD.Refresh)
 for _, event in ipairs({ "EZF_MODE_START", "EZF_MODE_END", "EZF_GEAR_CHANGED" }) do ns.On(event, HUD.Refresh) end
 for _, event in ipairs({ "EZF_SKILL_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do ns.On(event, UpdateSkill) end
-for _, event in ipairs({ "EZF_TICK", "EZF_STATS_CHANGED", "EZF_FOOD_CHANGED" }) do ns.On(event, UpdateLureAndRate) end
+for _, event in ipairs({ "EZF_TICK", "EZF_STATS_CHANGED" }) do ns.On(event, UpdateLureAndRate) end
+ns.On("EZF_FOOD_CHANGED", function()
+    if hud:IsShown() and not ns.foodArmed and ns.FoodTimeLeft() then
+        HUD.Refresh()
+    else
+        UpdateLureAndRate()
+    end
+end)
 ns.On("EZF_SKILL_UP", function() Flash(GOLD, 2) end)
 ns.On("EZF_LURE_EXPIRED", function() Flash(RED, 3) end)
 ns.On("EZF_FOOD_EXPIRED", function() Flash(RED, 3) end)
