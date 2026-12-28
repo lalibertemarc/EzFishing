@@ -29,7 +29,11 @@ end
 function Stats.PerHour()
     local t = Stats.FishingTime()
     if t < 60 or session.catches == 0 then return nil end
-    return session.catches / t * 3600
+    return floor(session.catches / t * 3600 + 0.5)
+end
+
+function Stats.RateSuffix(rate)
+    return rate and format(", %d/h", rate) or ""
 end
 
 -- Rolling average of seconds from cast to loot (the bite usually comes just before that).
@@ -131,7 +135,7 @@ end
 function Stats.PrintSummary()
     local rate = Stats.PerHour()
     ns.Print(format("This session: %d casts, %d catches, %d got away%s.", session.casts, session.catches,
-        session.escapes, rate and format(", %.0f/h", rate) or ""))
+        session.escapes, Stats.RateSuffix(rate)))
     PrintTop(session.items)
     ns.Print(format("All time: %d casts, %d catches.", ns.char.casts, ns.char.catches))
     PrintTop(ns.char.items)
