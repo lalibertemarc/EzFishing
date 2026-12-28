@@ -90,7 +90,10 @@ local function Build()
     Header("HUD")
     Dropdown("hudMode", "Show HUD", nil,
         { { ns.HUD_AUTO, "While fishing or holding a pole" }, { ns.HUD_ALWAYS, "Always" }, { ns.HUD_NEVER, "Never" } },
-        RefreshHUD)
+        function()
+            ns.SyncFoodWatch()
+            RefreshHUD()
+        end)
     Check("locked", "Lock position", "Shift-drag always moves the HUD.")
     Slider("scale", "Scale", nil, 0.6, 2, 0.05, Percent, RefreshHUD)
     Check("announceSkill", "Announce skill-ups in chat")
