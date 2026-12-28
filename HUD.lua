@@ -192,7 +192,7 @@ local function UpdateLureAndRate()
     local rate = ns.Stats.PerHour()
     if catches ~= shown.catches or rate ~= shown.rate then
         shown.catches, shown.rate = catches, rate
-        rateText:SetText(format("%d fish%s", catches, ns.Stats.RateSuffix(rate)))
+        rateText:SetText(rate and format("%d fish, %d/h", catches, rate) or format("%d fish", catches))
     end
 end
 

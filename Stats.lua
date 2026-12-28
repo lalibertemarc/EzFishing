@@ -32,10 +32,6 @@ function Stats.PerHour()
     return floor(session.catches / t * 3600 + 0.5)
 end
 
-function Stats.RateSuffix(rate)
-    return rate and format(", %d/h", rate) or ""
-end
-
 -- Rolling average of seconds from cast to loot (the bite usually comes just before that).
 function Stats.AvgBite()
     return ns.char.biteAvg
@@ -135,7 +131,7 @@ end
 function Stats.PrintSummary()
     local rate = Stats.PerHour()
     ns.Print(format("This session: %d casts, %d catches, %d got away%s.", session.casts, session.catches,
-        session.escapes, Stats.RateSuffix(rate)))
+        session.escapes, rate and format(", %d/h", rate) or ""))
     PrintTop(session.items)
     ns.Print(format("All time: %d casts, %d catches.", ns.char.casts, ns.char.catches))
     PrintTop(ns.char.items)
