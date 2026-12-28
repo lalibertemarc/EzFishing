@@ -297,7 +297,7 @@ ns.On("EZF_TICK", function()
     hadLure = left ~= nil
 
     local food = ns.FoodTimeLeft()
-    if hadFood and not food and ns.active and ns.PoleEquipped() and ns.foodArmed and ns.db.foodWarning then
+    if hadFood and not food and ns.active and ns.PoleEquipped() and ns.db.foodWarning then
         ns.Print(ns.COLOR.bad .. "Food buff expired.|r")
         PlaySound(SOUNDKIT.RAID_WARNING)
         ns.Fire("EZF_FOOD_EXPIRED")

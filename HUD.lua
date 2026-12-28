@@ -391,13 +391,12 @@ end
 local function Refresh()
     local mode = ns.db.hudMode
     local show = mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped()))
-    -- Food slot and warnings stay active for this HUD open session even after the last fish is eaten.
+    -- Food slot stays active for this HUD open session even after the last fish is eaten.
     if not show then
-        ns.foodArmed = false
-    elseif ns.FoodTimeLeft() or ns.Gear.BestFood() then
-        ns.foodArmed = true
+        SetFoodShown(false)
+    elseif not foodShown and (ns.FoodTimeLeft() or ns.Gear.BestFood()) then
+        SetFoodShown(true)
     end
-    SetFoodShown(show and ns.foodArmed == true)
     hud:SetScale(ns.db.scale)
     hud:SetShown(show)
     UpdateSkill()
@@ -433,7 +432,7 @@ for _, event in ipairs({ "EZF_MODE_START", "EZF_MODE_END", "EZF_GEAR_CHANGED" })
 for _, event in ipairs({ "EZF_SKILL_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do ns.On(event, UpdateSkill) end
 for _, event in ipairs({ "EZF_TICK", "EZF_STATS_CHANGED" }) do ns.On(event, UpdateLureAndRate) end
 ns.On("EZF_FOOD_CHANGED", function()
-    if hud:IsShown() and not ns.foodArmed and ns.FoodTimeLeft() then
+    if hud:IsShown() and not foodShown and ns.FoodTimeLeft() then
         HUD.Refresh()
     else
         UpdateLureAndRate()
