@@ -7,6 +7,7 @@
 ## IconTexture: Interface\Icons\Trade_Fishing
 ## SavedVariables: EzFishingDB
 ## SavedVariablesPerCharacter: EzFishingCharDB
+## OptionalDeps: Auctionator
 ## X-Curse-Project-ID: 1729414
 
 Data.lua

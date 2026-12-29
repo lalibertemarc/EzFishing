@@ -13,7 +13,7 @@ A fishing helper for **WoW Forever**. Bind one key: press it to cast, press it a
 - **Lures.** A lure button applies the best lure in your bags. It shows the time left and warns you when it runs out. The Cast key can also apply a lure on its own.
 - **Fishing food.** When you carry fishing-skill food for your level, a food button (or key) eats the best one in your bags, shows the time left, and warns you when it runs out.
 - **Pole swap.** Equip the best pole in your bags and swap back to your weapons with the button, a key or `/click EzFishingPoleButton` in a macro. The Cast key equips the pole if you forgot, and a reminder tells you which key swaps back when combat starts or you're done.
-- **Catch log.** Catches per session, per zone and all time, catches per hour, getaways, typical bite time, and fishing skill-ups.
+- **Catch log.** Catches per session, per zone and all time, catches per hour, session value and gold per hour (with Auctionator installed), getaways, typical bite time, and fishing skill-ups.
 - **Zone hint.** Shows the skill you need for no getaways in this zone: green means you're fine, yellow is close, red means fish will get away.
 - **Compact HUD.** By default it only shows while fishing or holding a pole. Hover it for stats.
 - **Fishing scene with EzCinematic.** With [EzCinematic](https://github.com/lalibertemarc/EzCinematic) installed, turn on its **Fishing scene**: the interface hides itself while you fish, and your keys and fishing sound keep working. A small card shows your catches and lure time instead of the HUD.

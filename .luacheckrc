@@ -24,7 +24,7 @@ read_globals = {
     "MinimalSliderWithSteppersMixin",
     -- Namespaced APIs
     "C_Spell", "C_Item", "C_Container", "C_CVar", "C_SkillInfo", "C_PaperDollInfo",
-    "C_UnitAuras", "C_Timer", "C_Map", "issecretvalue", "Enum",
+    "C_UnitAuras", "C_Timer", "C_Map", "issecretvalue", "Enum", "Auctionator",
     -- Constants
     "INVSLOT_MAINHAND", "INVSLOT_OFFHAND", "NUM_BAG_SLOTS", "ERR_FISH_ESCAPED",
     -- Global APIs
