@@ -1,4 +1,4 @@
--- Gear and comfort: fishing sound preset, auto-loot, lures, pole swap.
+-- Gear and comfort: fishing sound preset, auto-loot, lures, fishing food, pole swap.
 local _, ns = ...
 
 local Gear = {}
@@ -208,6 +208,13 @@ function Gear.BestLure()
     return bestLure
 end
 
+function Gear.BestFood()
+    local level = UnitLevel("player")
+    for _, food in ipairs(ns.FOODS) do
+        if level >= food.level and ns.ItemCount(food.id) > 0 then return food end
+    end
+end
+
 -- Returns the itemID of the best fishing pole in the bags.
 function Gear.BestPole()
     if dirty then Rescan() end
@@ -221,18 +228,35 @@ function Gear.LureMacro()
     return lure.macro
 end
 
+function Gear.FoodMacro()
+    local food = Gear.BestFood()
+    if not food then return nil end
+    food.macro = food.macro or format("/use item:%d", food.id)
+    return food.macro
+end
+
 ---------------------------------------------------------------------------
--- Lure button and expiry warning
+-- Lure and food buttons and expiry warnings
 ---------------------------------------------------------------------------
+local function SetMacro(btn, macro)
+    if btn:GetAttribute("macrotext") == macro then return end
+    btn:SetAttribute("type", macro and "macro" or nil)
+    btn:SetAttribute("macrotext", macro)
+end
+
 local lureBtn = CreateFrame("Button", "EzFishingLureButton", UIParent, "SecureActionButtonTemplate")
 lureBtn:RegisterForClicks("AnyUp", "AnyDown")
 Gear.lureButton = lureBtn
 
+local foodBtn = CreateFrame("Button", "EzFishingFoodButton", UIParent, "SecureActionButtonTemplate")
+foodBtn:RegisterForClicks("AnyUp", "AnyDown")
+foodBtn:SetScript("PreClick", function(self)
+    if not InCombatLockdown() then SetMacro(self, Gear.FoodMacro()) end
+end)
+Gear.foodButton = foodBtn
+
 local function UpdateLureButton()
-    local macro = Gear.LureMacro()
-    if lureBtn:GetAttribute("macrotext") == macro then return end
-    lureBtn:SetAttribute("type", macro and "macro" or nil)
-    lureBtn:SetAttribute("macrotext", macro)
+    SetMacro(lureBtn, Gear.LureMacro())
 end
 
 local function OnGearChanged()
@@ -256,8 +280,8 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     OnGearChanged()
 end)
 
--- Warn once when the lure runs out mid-session.
-local hadLure = false
+-- Warn once when the lure or food buff runs out mid-session.
+local hadLure, hadFood = false, false
 ns.On("EZF_TICK", function()
     local left = ns.LureTimeLeft()
     if hadLure and not left and ns.active and ns.PoleEquipped() and ns.db.lureWarning then
@@ -266,6 +290,14 @@ ns.On("EZF_TICK", function()
         ns.Fire("EZF_LURE_EXPIRED")
     end
     hadLure = left ~= nil
+
+    local food = ns.FoodTimeLeft()
+    if hadFood and not food and ns.active and ns.PoleEquipped() and ns.db.foodWarning then
+        ns.Print(ns.COLOR.bad .. "Food buff expired.|r")
+        PlaySound(SOUNDKIT.RAID_WARNING)
+        ns.Fire("EZF_FOOD_EXPIRED")
+    end
+    hadFood = food ~= nil
 end)
 
 ---------------------------------------------------------------------------

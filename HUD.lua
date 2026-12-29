@@ -1,7 +1,7 @@
--- HUD: compact dark bar with Cast / Lure / Pole buttons, skill, zone, lure timer and catch rate.
+-- HUD: compact dark bar with Cast / Lure / Food / Pole buttons, skill, zone, timers and catch rate.
 --
---  [Cast][Lure][Pole]  Fishing 187/225 +75      Zone 225
---                      Lure 7:32           23 fish, 41/h
+--  [Cast][Lure][Food][Pole]  Fishing 187/225 +75           Zone 225
+--                            Lure 7:32, Food 14:10    23 fish, 41/h
 --  [======== cast progress ======|=================]   (| = typical bite time)
 local _, ns = ...
 
@@ -18,7 +18,7 @@ local RED    = { 0.9, 0.2, 0.2 }
 local WHITE8 = "Interface\\Buttons\\WHITE8x8"
 
 local PAD, ICON, GAP = 6, 30, 4
-local WIDTH, HEIGHT = 310, ICON + PAD * 2
+local WIDTH, HEIGHT = 380, ICON + PAD * 2
 
 local hud = CreateFrame("Frame", "EzFishingHUD", UIParent, "BackdropTemplate")
 hud:SetSize(WIDTH, HEIGHT)
@@ -62,6 +62,10 @@ castBtn.icon:SetTexture("Interface\\Icons\\Trade_Fishing")
 
 local lureBtn = ns.Gear.lureButton
 StyleIcon(lureBtn, 2)
+
+local foodBtn = ns.Gear.foodButton
+StyleIcon(foodBtn, 3)
+foodBtn:Hide()
 
 local poleBtn = ns.Gear.poleButton
 StyleIcon(poleBtn, 3)
@@ -173,18 +177,41 @@ local function UpdateSkill()
 end
 
 local NO_LURE, NO_LURE_WARN = COLOR.dim .. "No lure|r", COLOR.bad .. "No lure|r"
+local NO_FOOD, NO_FOOD_WARN = COLOR.dim .. "No food|r", COLOR.bad .. "No food|r"
+local foodShown = false
+
+local function SetFoodShown(on)
+    if on == foodShown then return end
+    foodShown = on
+    local cols = on and 4 or 3
+    local textLeft = PAD + cols * ICON + (cols - 1) * GAP + 10
+    foodBtn:SetShown(on)
+    poleBtn:SetPoint("LEFT", hud, "LEFT", PAD + (cols - 1) * (ICON + GAP), 0)
+    skillText:SetPoint("TOPLEFT", hud, "TOPLEFT", textLeft, -PAD - 3)
+    lureText:SetPoint("BOTTOMLEFT", hud, "BOTTOMLEFT", textLeft, PAD + 4)
+end
 
 local function UpdateLureAndRate()
     if not hud:IsShown() then return end
     local left = ns.PoleEquipped() and ns.LureTimeLeft()
-    -- Whole seconds, or a negative code for the two "no lure" looks.
+    local foodLeft = foodShown and ns.FoodTimeLeft()
+    -- Whole seconds, or a negative code for hidden / missing states.
     local lureKey = left and floor(left + 0.5) or ((ns.active and ns.db.lureWarning) and -2 or -1)
-    if lureKey ~= shown.lure then
-        shown.lure = lureKey
-        if left then
-            lureText:SetText(format("%sLure %s|r", left < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(left)))
+    local foodKey = not foodShown and -3
+        or (foodLeft and floor(foodLeft + 0.5) or ((ns.active and ns.db.foodWarning) and -2 or -1))
+
+    if lureKey ~= shown.lure or foodKey ~= shown.food then
+        shown.lure, shown.food = lureKey, foodKey
+        local lurePart = left
+            and format("%sLure %s|r", left < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(left))
+            or (lureKey == -2 and NO_LURE_WARN or NO_LURE)
+        if not foodShown then
+            lureText:SetText(lurePart)
         else
-            lureText:SetText(lureKey == -2 and NO_LURE_WARN or NO_LURE)
+            local foodPart = foodLeft
+                and format("%sFood %s|r", foodLeft < 60 and COLOR.warn or COLOR.accent, ns.FormatTime(foodLeft))
+                or (foodKey == -2 and NO_FOOD_WARN or NO_FOOD)
+            lureText:SetText(lurePart .. ", " .. foodPart)
         end
     end
 
@@ -206,6 +233,12 @@ local function UpdateButtons()
     local lure = ns.Gear.BestLure()
     SetIcon(lureBtn, lure and lure.id or ns.PLACEHOLDER_LURE, lure)
     lureBtn.count:SetText(lure and ns.ItemCount(lure.id) or "")
+
+    if foodShown then
+        local food = ns.Gear.BestFood()
+        SetIcon(foodBtn, food and food.id or ns.PLACEHOLDER_FOOD, food)
+        foodBtn.count:SetText(food and ns.ItemCount(food.id) or "")
+    end
 
     -- Pole equipped: show the weapon you'd swap back to. Otherwise: the pole you'd equip.
     if ns.PoleEquipped() then
@@ -257,6 +290,19 @@ TOOLTIPS[lureBtn] = function(tt)
     end
     local left = ns.PoleEquipped() and ns.LureTimeLeft()
     if left then tt:AddLine("Current lure: " .. ns.FormatTime(left) .. " left", 1, 1, 1) end
+end
+
+TOOLTIPS[foodBtn] = function(tt)
+    local food = ns.Gear.BestFood()
+    if food then
+        tt:AddLine(format("Eat %s", C_Item.GetItemNameByID(food.id) or "fishing food"))
+        tt:AddLine(format("+%d fishing skill (15m), %d in bags", food.bonus, ns.ItemCount(food.id)), 1, 1, 1)
+    else
+        tt:AddLine("Eat fishing food")
+        Note(tt, "No usable fishing food in your bags.")
+    end
+    local left = ns.FoodTimeLeft()
+    if left then tt:AddLine("Current food buff: " .. ns.FormatTime(left) .. " left", 1, 1, 1) end
 end
 
 -- A saved weapon link as shown text. Links saved before the item had loaded have an empty name
@@ -343,8 +389,15 @@ end
 
 local function Refresh()
     local mode = ns.db.hudMode
+    local show = mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped()))
+    -- Food slot stays active for this HUD open session even after the last fish is eaten.
+    if not show then
+        SetFoodShown(false)
+    elseif not foodShown and (ns.FoodTimeLeft() or ns.Gear.BestFood()) then
+        SetFoodShown(true)
+    end
     hud:SetScale(ns.db.scale)
-    hud:SetShown(mode == ns.HUD_ALWAYS or (mode == ns.HUD_AUTO and (ns.active or ns.PoleEquipped())))
+    hud:SetShown(show)
     UpdateSkill()
     UpdateLureAndRate()
     UpdateButtons()
@@ -377,5 +430,13 @@ ns.On("PLAYER_LOGIN", HUD.Refresh)
 for _, event in ipairs({ "EZF_MODE_START", "EZF_MODE_END", "EZF_GEAR_CHANGED" }) do ns.On(event, HUD.Refresh) end
 for _, event in ipairs({ "EZF_SKILL_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do ns.On(event, UpdateSkill) end
 for _, event in ipairs({ "EZF_TICK", "EZF_STATS_CHANGED" }) do ns.On(event, UpdateLureAndRate) end
+ns.On("EZF_FOOD_CHANGED", function()
+    if hud:IsShown() and not foodShown and ns.FoodTimeLeft() then
+        HUD.Refresh()
+    else
+        UpdateLureAndRate()
+    end
+end)
 ns.On("EZF_SKILL_UP", function() Flash(GOLD, 2) end)
 ns.On("EZF_LURE_EXPIRED", function() Flash(RED, 3) end)
+ns.On("EZF_FOOD_EXPIRED", function() Flash(RED, 3) end)
