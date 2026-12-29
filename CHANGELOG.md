@@ -1,5 +1,16 @@
 # EzFishing
 
+## v1.2.0
+
+Our first features from the community: everything below was built by **wrager** on GitHub. Thank you!
+
+- **New: fishing food.** Carry one of the cooked fish that raise your Fishing (+3 to +18 for 15 minutes) and a food button appears on the HUD. It eats the best one for your level, counts down the time left, and warns you when the buff runs out while you're fishing. No fishing food? The button stays hidden.
+- New **Eat fishing food** key in the Key Bindings page, and a **Warn when fishing food expires** option.
+- **New: what your catch is worth.** With **Auctionator** installed, the HUD shows the value of your session, then your gold per hour after the first minute. Both are in the HUD's tooltip and `/ezf stats` too. Each fish counts at its auction or vendor price, whichever is higher. Auctionator is optional: without it, EzFishing works as before.
+- The HUD is wider, so the new timer and gold per hour fit.
+- Fixed an empty box next to the catch count on the HUD with some custom fonts.
+- `/ezf clear` now also restarts the fishing time, so your catches per hour start fresh.
+
 ## v1.1.0
 
 - Works with **EzCinematic**'s new **Fishing scene**: turn it on there and the interface hides itself while you fish, leaving just you, the water and the bobber. EzFishing's own fishing sound and keys keep working as usual.
