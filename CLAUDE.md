@@ -1,11 +1,5 @@
-# EzFishing
+@AGENTS.md
 
-Detail for this folder, moved out of the workspace's root `CLAUDE.md` on 2026-12-18. Workspace rules (target clients, layout conventions, workflow, tests, debugging, the Shared code table) stay in `../CLAUDE.md`; its one-line entry for EzFishing stays there too. When EzFishing changes, update this file (and the root entry only if its summary or cross-addon facts change).
+## Maintainer's workspace only
 
-**EzFishing** — one-key cast/hook, lures, pole swap, catch stats. `API.lua` (added 2026-12-17, released v1.1.0 2026-12-17): global read-only `EzFishingAPI` — `Register(fn)` → fn(kind, …) for "start"/"cast"/"stop" (reason idle/combat/unequip)/"stats"/"lure" (relays `EZF_MODE_START`/`EZF_CAST_START`/`EZF_MODE_END`/`EZF_STATS_CHANGED`/`EZF_LURE_EXPIRED`; each listener pcall'd, errors to `geterrorhandler()`), `IsActive()` (`ns.active`), `Session()` {casts, catches, escapes, perHour, last (`Stats.ItemName` of `session.last`, the first loot slot), lure}; used by EzCinematic's Fishing scene. Its sound preset is CVars.Push/Pop with a `SetCVar` hook that adopts any change to a pushed CVar as the value to restore — another addon writing volumes during fishing mode corrupts the backup.
-
-Merged 2026-12-29 from wrager's three GitHub PRs (first outside contributions; drafted as v1.2.0, untested in-game by Marc):
-- **HUD text is plain ASCII**: custom fonts can lack `·` (empty box). `Stats.PerHour()` returns a rounded integer, so `Session().perHour` does too.
-- **Fishing food**: `ns.FOODS` (`Data.lua`, best first; every item that gives the buff in build 1.60.1.71619), one shared aura `ns.FOOD_BUFF` 1249521. `ns.SyncFoodWatch` listens to `UNIT_AURA` only while fishing, holding a pole or with the HUD on Always, and pauses in combat. `EzFishingFoodButton` sets its macro in PreClick. The HUD slot (`SetFoodShown`) shows once you have food or the buff and stays until the HUD closes. Unproven: an aura the client hides out of combat may read as missing and fire a false "expired" warning.
-- **Catch value**: `Stats.SessionValue`/`ValuePerHour`, max(vendor, Auctionator price) per item, cached until loot, item data or an Auctionator scan marks it dirty. Auctionator is an optional dep and must stay one: without it both return 0/nil and no text changes.
-- HUD width 420 = lure + food + gold per hour on one line (picked by sum, not yet seen in-game).
+Everything about this repo is in `AGENTS.md`; add new notes there. If `../CLAUDE.md` exists, this clone sits in the maintainer's addon workspace: that file has the cross-addon rules (target clients, release steps, shared code, debugging) and a one-line entry for EzFishing, to update only if its summary or cross-addon facts change.

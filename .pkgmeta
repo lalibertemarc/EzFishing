@@ -9,4 +9,6 @@ ignore:
   - .luacheckrc
   - media
   - .githooks
+  - AGENTS.md
   - CLAUDE.md
+  - GEMINI.md
