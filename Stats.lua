@@ -101,10 +101,16 @@ function Stats.AvgBite()
     return ns.char.biteAvg
 end
 
-ns.On("EZF_MODE_START", function() modeStart = GetTime() end)
+ns.On("EZF_MODE_START", function()
+    modeStart = GetTime()
+    ns.SetEvent("UI_ERROR_MESSAGE", true)
+    ns.SetEvent("UI_INFO_MESSAGE", true)
+end)
 ns.On("EZF_MODE_END", function()
     if modeStart then session.fishTime = session.fishTime + GetTime() - modeStart end
     modeStart = nil
+    ns.SetEvent("UI_ERROR_MESSAGE", false)
+    ns.SetEvent("UI_INFO_MESSAGE", false)
 end)
 
 ns.On("EZF_CAST_START", function()
@@ -171,8 +177,8 @@ local function OnMessage(_, message)
     z.escapes = z.escapes + 1
     ns.Fire("EZF_STATS_CHANGED")
 end
-ns.On("UI_ERROR_MESSAGE", OnMessage)
-ns.On("UI_INFO_MESSAGE", OnMessage)
+ns.On("UI_ERROR_MESSAGE", OnMessage, true)
+ns.On("UI_INFO_MESSAGE", OnMessage, true)
 
 ns.On("EZF_SKILL_CHANGED", function()
     local rank, maxRank = ns.FishingSkill()

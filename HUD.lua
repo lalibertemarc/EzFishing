@@ -412,11 +412,13 @@ local function Refresh()
     end
     hud:SetScale(ns.db.scale)
     hud:SetShown(show)
+    ns.SyncTick()
     UpdateSkill()
     UpdateLureAndRate()
     UpdateButtons()
 end
 
+function HUD.IsShown() return hud:IsShown() end
 function HUD.ApplyPosition() ns.OutOfCombat(ApplyPosition) end
 function HUD.Refresh() ns.OutOfCombat(Refresh) end
 
@@ -443,6 +445,15 @@ ns.On("EZF_READY", HUD.ApplyPosition)
 ns.On("PLAYER_LOGIN", HUD.Refresh)
 for _, event in ipairs({ "EZF_MODE_START", "EZF_MODE_END", "EZF_GEAR_CHANGED" }) do ns.On(event, HUD.Refresh) end
 for _, event in ipairs({ "EZF_SKILL_CHANGED", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA" }) do ns.On(event, UpdateSkill) end
+ns.On("EZF_SKILL_CHANGED", UpdateButtons)
+ns.On("EZF_BAGS_CHANGED", function()
+    if not hud:IsShown() then return end
+    if not foodShown and ns.Gear.BestFood() then
+        HUD.Refresh()
+    else
+        UpdateButtons()
+    end
+end)
 for _, event in ipairs({ "EZF_TICK", "EZF_STATS_CHANGED" }) do ns.On(event, UpdateLureAndRate) end
 ns.On("EZF_FOOD_CHANGED", function()
     if hud:IsShown() and not foodShown and ns.FoodTimeLeft() then

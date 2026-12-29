@@ -54,7 +54,8 @@ local function Build()
     Check("keyHook", "Same key hooks the bobber",
         "While the bobber is out, the Cast key becomes Interact, which loots the bobber through soft targeting.")
     Check("doubleClick", "Double right-click to cast",
-        "Double right-click in the world to cast (pole equipped). While fishing, a double right-click hooks the bobber.")
+        "Double right-click in the world to cast (pole equipped). While fishing, a double right-click hooks the bobber.",
+        ns.SyncDoubleClick)
     Slider("doubleClickSpeed", "Double-click speed", "Longest gap between the two right-clicks.", 0.2, 0.6, 0.05, Seconds)
     Check("bobberIcon", "Bobber icon", "Show the soft-target icon over the bobber while fishing.")
 
