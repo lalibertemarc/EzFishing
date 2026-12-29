@@ -1,7 +1,7 @@
 -- HUD: compact dark bar with Cast / Lure / Food / Pole buttons, skill, zone, timers and catch rate.
 --
 --  [Cast][Lure][Food][Pole]  Fishing 187/225 +75           Zone 225
---                            Lure 7:32, Food 14:10    23 fish · 41/h
+--                            Lure 7:32, Food 14:10    23 fish, 41/h
 --  [======== cast progress ======|=================]   (| = typical bite time)
 local _, ns = ...
 
@@ -217,10 +217,9 @@ local function UpdateLureAndRate()
 
     local catches = ns.Stats.session.catches
     local rate = ns.Stats.PerHour()
-    rate = rate and floor(rate + 0.5)
     if catches ~= shown.catches or rate ~= shown.rate then
         shown.catches, shown.rate = catches, rate
-        rateText:SetText(format("%d fish%s", catches, rate and format(" %s·|r %d/h", COLOR.dim, rate) or ""))
+        rateText:SetText(rate and format("%d fish, %d/h", catches, rate) or format("%d fish", catches))
     end
 end
 
@@ -343,7 +342,7 @@ TOOLTIPS[hud] = function(tt)
     Row(tt, "Casts / catches", format("%d / %d", s.casts, s.catches))
     if s.escapes > 0 then tt:AddDoubleLine("Got away", s.escapes, 1, 1, 1, 1, 0.4, 0.4) end
     local rate = Stats.PerHour()
-    if rate then Row(tt, "Catches per hour", format("%.0f", rate)) end
+    if rate then Row(tt, "Catches per hour", rate) end
     if Stats.AvgBite() then Row(tt, "Typical bite", format("%.1fs", Stats.AvgBite())) end
     Row(tt, "Fishing time", ns.FormatTime(Stats.FishingTime()))
     TopRows(tt, s.items)

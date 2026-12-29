@@ -20,8 +20,9 @@ EzFishingAPI = {
         if type(fn) == "function" then listeners[#listeners + 1] = fn end
     end,
     IsActive = function() return ns.active == true end,
-    -- This login's catches: { casts, catches, escapes, perHour (nil under a minute or with no
-    -- catch), last (item name in its quality color, or nil), lure (seconds left, or nil) }.
+    -- This login's catches: { casts, catches, escapes, perHour (rounded integer, or nil under a
+    -- minute or with no catch), last (item name in its quality color, or nil), lure (seconds left,
+    -- or nil) }.
     Session = function()
         local s = ns.Stats.session
         return {
