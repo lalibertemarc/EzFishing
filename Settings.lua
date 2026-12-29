@@ -79,6 +79,7 @@ local function Build()
     Check("smartLure", "Cast key applies a lure",
         "If the pole has no lure, the Cast key applies the best lure in your bags before casting.")
     Check("lureWarning", "Warn when the lure expires")
+    Check("foodWarning", "Warn when fishing food expires", nil, RefreshHUD)
     Check("swapBackCombat", "Remind me to swap back in combat",
         "When combat starts with the pole in hand, say which key puts your weapons back. (Addons can't swap gear on their own.)")
     Check("swapBackOnEnd", "Remind me to swap back when done",
@@ -89,7 +90,10 @@ local function Build()
     Header("HUD")
     Dropdown("hudMode", "Show HUD", nil,
         { { ns.HUD_AUTO, "While fishing or holding a pole" }, { ns.HUD_ALWAYS, "Always" }, { ns.HUD_NEVER, "Never" } },
-        RefreshHUD)
+        function()
+            ns.SyncFoodWatch()
+            RefreshHUD()
+        end)
     Check("locked", "Lock position", "Shift-drag always moves the HUD.")
     Slider("scale", "Scale", nil, 0.6, 2, 0.05, Percent, RefreshHUD)
     Check("announceSkill", "Announce skill-ups in chat")

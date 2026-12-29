@@ -79,6 +79,15 @@ local function ReadLure()
     end
 end
 
+local function ReadFood()
+    local aura = C_UnitAuras.GetPlayerAuraBySpellID(ns.FOOD_BUFF)
+    if issecret(aura) then return false end
+    if not aura then return true, nil end
+    local exp = aura.expirationTime
+    if issecret(exp) then return false end
+    return true, exp and exp > 0 and exp or nil
+end
+
 local function ReadSkill()
     if C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID then
         local ok, info = pcall(C_SkillInfo.GetSkillLineInfoByID, ns.FISHING_SKILL_LINE)
@@ -96,7 +105,7 @@ local function ReadSkill()
 end
 
 ---------------------------------------------------------------------------
--- Cached lure and skill: those APIs build a new table per call, so read them on events only
+-- Cached lure, food and skill: those APIs build a new table per call, so read them on events only
 ---------------------------------------------------------------------------
 local LURE_RESYNC = 10 -- re-read now and then in case an event was missed
 local lureExpires, lureReadAt = nil, -math.huge
@@ -112,9 +121,16 @@ function ns.LureTimeLeft()
     return left and left > 0 and left or nil
 end
 
+local foodExpires, foodWatching, inCombat = nil, false, false
+
+function ns.FoodTimeLeft()
+    local left = foodExpires and foodExpires - GetTime()
+    return left and left > 0 and left or nil
+end
+
 local skillRank, skillMax, skillMod
 
--- Returns rank, maxRank, modifier (pole + lure bonus) or nil if Fishing isn't learned.
+-- Returns rank, maxRank, modifier (pole + lure + food bonus) or nil if Fishing isn't learned.
 function ns.FishingSkill()
     return skillRank, skillMax, skillMod
 end
@@ -126,6 +142,14 @@ local function RefreshSkill()
     ns.Fire("EZF_SKILL_CHANGED")
 end
 
+local function RefreshFood()
+    local ok, nextExp = ReadFood()
+    if not ok or nextExp == foodExpires then return end
+    foodExpires = nextExp
+    RefreshSkill()
+    ns.Fire("EZF_FOOD_CHANGED")
+end
+
 local function InvalidateLure() lureReadAt = -math.huge end
 
 local function OnGearChanged()
@@ -133,9 +157,47 @@ local function OnGearChanged()
     RefreshSkill()
 end
 
+local playerAuraFrame = CreateFrame("Frame")
+playerAuraFrame:SetScript("OnEvent", RefreshFood)
+
+-- Watch player auras only when fishing or showing the HUD, and pause in combat (can't eat anyway).
+function ns.SyncFoodWatch()
+    local want = not inCombat
+        and (ns.active or ns.PoleEquipped() or (ns.db and ns.db.hudMode == ns.HUD_ALWAYS))
+    if not want and not inCombat then foodExpires = nil end
+    if want == foodWatching then return end
+    foodWatching = want
+    if want then
+        playerAuraFrame:RegisterUnitEvent("UNIT_AURA", "player")
+        RefreshFood()
+    else
+        playerAuraFrame:UnregisterEvent("UNIT_AURA")
+    end
+end
+
 ns.On("PLAYER_LOGIN", RefreshSkill)
+ns.On("PLAYER_LOGIN", function()
+    inCombat = InCombatLockdown()
+    ns.SyncFoodWatch()
+end)
+ns.On("PLAYER_ENTERING_WORLD", function()
+    if foodWatching then RefreshFood() end
+end)
+ns.On("PLAYER_REGEN_DISABLED", function()
+    inCombat = true
+    ns.SyncFoodWatch()
+end)
+ns.On("PLAYER_REGEN_ENABLED", function()
+    inCombat = false
+    ns.SyncFoodWatch()
+end)
+ns.On("EZF_MODE_START", ns.SyncFoodWatch)
+ns.On("EZF_MODE_END", ns.SyncFoodWatch)
 ns.On("SKILL_LINES_CHANGED", RefreshSkill)
-ns.On("PLAYER_EQUIPMENT_CHANGED", OnGearChanged)
+ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    OnGearChanged()
+    if slot == INVSLOT_MAINHAND then ns.SyncFoodWatch() end
+end)
 ns.On("WEAPON_ENCHANT_CHANGED", OnGearChanged)
 ns.On("UNIT_INVENTORY_CHANGED", function(unit)
     if unit == "player" then InvalidateLure() end
@@ -300,6 +362,7 @@ local HELP = {
 
 local function SetHudMode(mode, text)
     ns.db.hudMode = mode
+    ns.SyncFoodWatch()
     ns.HUD.Refresh()
     ns.Print(text)
 end
