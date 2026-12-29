@@ -10,7 +10,7 @@ Our first features from the community: everything below was built by **wrager** 
 - The HUD is wider, so the new timer and gold per hour fit.
 - Fixed an empty box next to the catch count on the HUD with some custom fonts.
 - `/ezf clear` now also restarts the fishing time, so your catches per hour start fresh.
-- **Lighter when you aren't fishing.** EzFishing now does almost nothing in the background in raids, dungeons and town.
+- **Lighter when you aren't fishing.** EzFishing now does almost nothing in the background until you hold a pole or cast. It still works everywhere, dungeons included.
 - In combat, the pole button no longer puts your fishing pole on by accident. Swapping from the pole back to your weapons still works.
 
 ## v1.1.0
