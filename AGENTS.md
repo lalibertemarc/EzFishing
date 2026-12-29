@@ -31,7 +31,7 @@ Loaded in this order by `EzFishing.toc`; a new file must be added there.
 ## Code conventions
 
 - Files share state through the addon namespace: `local _, ns = ...`. Don't add globals.
-- Listen with `ns.On(event, fn)`, for game events and for our own `EZF_*` messages (sent with `ns.Fire`). Anything time-based uses the shared one-second `EZF_TICK`.
+- Listen with `ns.On(event, fn)`, for game events and for our own `EZF_*` messages (sent with `ns.Fire`). Use `ns.OnPlayer(event, fn)` for player-only `UNIT_*` events, and `ns.On(event, fn, true)` with `ns.SetEvent(event, active)` for events that are only registered when needed. Anything time-based uses the shared one-second `EZF_TICK`, which only runs while fishing mode is active or the HUD is shown.
 - Match the code around you: small local functions, and comments that say why, not what.
 - Keep idle cost near zero: read bags, auras and item data on events or on demand, cache the result, and don't build tables or strings on every tick.
 - An option needs a default in `ns.DEFAULTS` (`Data.lua`) and a control in `Settings.lua`. Saved variables hold players' real data, so don't rename or repurpose a key without migrating it.

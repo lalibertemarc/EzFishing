@@ -70,16 +70,27 @@ local interactCVars = {
     SoftTargetInteractRange = 60,
 }
 
+local onBobber = false
+
+local function SetOnBobber(value)
+    if value == onBobber then return end
+    onBobber = value
+    ns.Fire("EZF_BOBBER_TARGET", value)
+end
+
 local function Hook()
     local icon = ns.db.bobberIcon and 1 or 0
     interactCVars.SoftTargetIconGameObject = icon
     interactCVars.SoftTargetIconInteract = icon
     ns.CVars.Push("interact", interactCVars)
     wantHook = true
+    ns.SetEvent("PLAYER_SOFT_INTERACT_CHANGED", true)
     ns.OutOfCombat(ApplyHook)
 end
 
 local function Unhook()
+    ns.SetEvent("PLAYER_SOFT_INTERACT_CHANGED", false)
+    SetOnBobber(false)
     ns.CVars.Pop("interact")
     wantHook = false
     ns.OutOfCombat(ApplyHook)
@@ -90,19 +101,13 @@ end
 -- which shows up as "too far to interact". EZF_BOBBER_TARGET(onBobber) tells the HUD.
 ---------------------------------------------------------------------------
 local INTERACT_HINT = "Turn on Options > Controls > Enable Interact Key, then try again."
-local onBobber, hinted = false, false
-
-local function SetOnBobber(value)
-    if value == onBobber then return end
-    onBobber = value
-    ns.Fire("EZF_BOBBER_TARGET", value)
-end
+local hinted = false
 
 ns.On("PLAYER_SOFT_INTERACT_CHANGED", function(_, newTarget)
     -- The bobber is a game object; its GUID can be secret in restricted areas, then we just don't know.
     SetOnBobber(ns.IsFishing() and type(newTarget) == "string" and not ns.issecret(newTarget)
         and newTarget:find("^GameObject") ~= nil)
-end)
+end, true)
 
 local function CheckBobber()
     if hinted or onBobber or not ns.IsFishing() then return end
@@ -119,10 +124,7 @@ ns.On("EZF_CAST_START", function()
     Hook()
     C_Timer.After(4, CheckBobber)
 end)
-ns.On("EZF_CAST_STOP", function()
-    Unhook()
-    SetOnBobber(false)
-end)
+ns.On("EZF_CAST_STOP", Unhook)
 -- Combat and loading screens can end the channel without a stop event.
 ns.On("EZF_MODE_END", Unhook)
 ns.On("PLAYER_LEAVING_WORLD", Unhook)
@@ -139,14 +141,28 @@ local function CanFish()
 end
 
 local lastRight, interactBinding = 0, false
+local mouseWatching, inCombat = false, false
 
 local function ClearMouseBindings()
     interactBinding = false
     ClearOverrideBindings(btn)
 end
 
+function ns.SyncDoubleClick()
+    local want = not inCombat and ns.db ~= nil and ns.db.doubleClick
+        and (ns.PoleEquipped() or ns.active)
+    if want == mouseWatching then return end
+    mouseWatching = want
+    ns.SetEvent("GLOBAL_MOUSE_DOWN", want)
+    ns.SetEvent("GLOBAL_MOUSE_UP", want)
+    if not want then
+        lastRight = 0
+        if not InCombatLockdown() then ClearMouseBindings() end
+    end
+end
+
 ns.On("GLOBAL_MOUSE_DOWN", function(button)
-    if button ~= "RightButton" or not ns.db.doubleClick or InCombatLockdown() then return end
+    if button ~= "RightButton" or InCombatLockdown() then return end
     if IsMouseButtonDown("LeftButton") or GetNumLootItems() > 0 then
         lastRight = 0
         return
@@ -164,17 +180,32 @@ ns.On("GLOBAL_MOUSE_DOWN", function(button)
     else
         lastRight = now
     end
-end)
+end, true)
 
 ns.On("GLOBAL_MOUSE_UP", function(button)
     if interactBinding and button == "RightButton" and not InCombatLockdown() then ClearMouseBindings() end
-end)
+end, true)
 
+ns.On("PLAYER_LOGIN", function()
+    inCombat = InCombatLockdown()
+    ns.SyncDoubleClick()
+end)
+ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    if slot == INVSLOT_MAINHAND then ns.SyncDoubleClick() end
+end)
+ns.On("EZF_MODE_START", ns.SyncDoubleClick)
+ns.On("EZF_MODE_END", ns.SyncDoubleClick)
+ns.On("PLAYER_REGEN_DISABLED", function()
+    inCombat = true
+    ns.SyncDoubleClick()
+end)
 -- After combat: drop mouse overrides left behind and undo any pole/lure decision PreClick
 -- left on the button. (The hook itself is re-synced through ns.OutOfCombat.)
 ns.On("PLAYER_REGEN_ENABLED", function()
+    inCombat = false
     ClearMouseBindings()
     SetCastSpell()
+    ns.SyncDoubleClick()
 end)
 
 ns.On("SPELLS_CHANGED", RefreshSpell)

@@ -121,6 +121,7 @@ end
 
 local function ApplySound()
     soundGen = soundGen + 1
+    ns.SetEvent("PLAYER_STARTED_MOVING", soundOn)
     local want = soundOn and ns.active and ns.db.soundPreset
     ns.CVars.Pop("sound")
     if want then
@@ -171,41 +172,20 @@ end)
 
 -- Walking off is the clearest "done fishing": sound back at once.
 ns.On("PLAYER_STARTED_MOVING", function()
-    if not ns.IsFishing() then SoundOff() end
-end)
+    if soundOn and not ns.IsFishing() then SoundOff() end
+end, true)
 
 ---------------------------------------------------------------------------
--- Best lure / pole in the bags, rescanned only when bags, equipment or skill change
+-- Lures, fishing food and poles
 ---------------------------------------------------------------------------
-local bestLure, bestPole, dirty = nil, nil, true
-
-local function Rescan()
-    dirty = false
-    local rank = ns.FishingSkill()
-    bestLure = nil
-    for _, lure in ipairs(ns.LURES) do
-        if ns.ItemCount(lure.id) > 0 and (not rank or rank >= lure.req) then
-            bestLure = lure
-            break
-        end
-    end
-    local bestBonus
-    bestPole = nil
-    for bag = 0, NUM_BAG_SLOTS do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) do
-            local id = C_Container.GetContainerItemID(bag, slot)
-            if id and ns.IsPole(id) then
-                local bonus = ns.POLE_BONUS[id] or 0
-                if not bestPole or bonus > bestBonus then bestPole, bestBonus = id, bonus end
-            end
-        end
-    end
-end
+local bestPole, poleDirty = nil, true
 
 -- Returns the best usable lure entry from ns.LURES.
 function Gear.BestLure()
-    if dirty then Rescan() end
-    return bestLure
+    local rank = ns.FishingSkill()
+    for _, lure in ipairs(ns.LURES) do
+        if (not rank or rank >= lure.req) and ns.ItemCount(lure.id) > 0 then return lure end
+    end
 end
 
 function Gear.BestFood()
@@ -217,7 +197,20 @@ end
 
 -- Returns the itemID of the best fishing pole in the bags.
 function Gear.BestPole()
-    if dirty then Rescan() end
+    if poleDirty then
+        poleDirty = false
+        local bestBonus
+        bestPole = nil
+        for bag = 0, NUM_BAG_SLOTS do
+            for slot = 1, C_Container.GetContainerNumSlots(bag) do
+                local id = C_Container.GetContainerItemID(bag, slot)
+                if id and ns.IsPole(id) then
+                    local bonus = ns.POLE_BONUS[id] or 0
+                    if not bestPole or bonus > bestBonus then bestPole, bestBonus = id, bonus end
+                end
+            end
+        end
+    end
     return bestPole
 end
 
@@ -246,6 +239,9 @@ end
 
 local lureBtn = CreateFrame("Button", "EzFishingLureButton", UIParent, "SecureActionButtonTemplate")
 lureBtn:RegisterForClicks("AnyUp", "AnyDown")
+lureBtn:SetScript("PreClick", function(self)
+    if not InCombatLockdown() then SetMacro(self, Gear.LureMacro()) end
+end)
 Gear.lureButton = lureBtn
 
 local foodBtn = CreateFrame("Button", "EzFishingFoodButton", UIParent, "SecureActionButtonTemplate")
@@ -255,36 +251,26 @@ foodBtn:SetScript("PreClick", function(self)
 end)
 Gear.foodButton = foodBtn
 
-local function UpdateLureButton()
-    SetMacro(lureBtn, Gear.LureMacro())
-end
-
-local function OnGearChanged()
-    dirty = true
-    ns.OutOfCombat(UpdateLureButton)
-    ns.Fire("EZF_GEAR_CHANGED")
-end
-
-ns.On("EZF_READY", OnGearChanged)
-ns.On("BAG_UPDATE_DELAYED", OnGearChanged)
-ns.On("EZF_SKILL_CHANGED", OnGearChanged)
--- The weapons in hand are remembered on every change while no pole is equipped (and kept after
--- swapping back), so the swap back also works when the pole was put on by hand from the bags.
-ns.On("PLAYER_LOGIN", function()
-    Gear.SaveWeapons()
-    OnGearChanged()
-end)
-ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
-    if slot ~= INVSLOT_MAINHAND and slot ~= INVSLOT_OFFHAND then return end
-    Gear.SaveWeapons()
-    OnGearChanged()
-end)
-
 -- Warn once when the lure or food buff runs out mid-session.
 local hadLure, hadFood = false, false
+
+ns.On("EZF_MODE_START", function()
+    local hasPole = ns.PoleEquipped()
+    hadLure = hasPole and ns.LureTimeLeft() ~= nil
+    hadFood = hasPole and ns.FoodTimeLeft() ~= nil
+end)
+
+ns.On("EZF_MODE_END", function()
+    hadLure, hadFood = false, false
+end)
+
 ns.On("EZF_TICK", function()
+    if not ns.active or not ns.PoleEquipped() then
+        hadLure, hadFood = false, false
+        return
+    end
     local left = ns.LureTimeLeft()
-    if hadLure and not left and ns.active and ns.PoleEquipped() and ns.db.lureWarning then
+    if hadLure and not left and ns.db.lureWarning then
         ns.Print(ns.COLOR.bad .. "Lure expired.|r")
         PlaySound(SOUNDKIT.RAID_WARNING)
         ns.Fire("EZF_LURE_EXPIRED")
@@ -292,7 +278,7 @@ ns.On("EZF_TICK", function()
     hadLure = left ~= nil
 
     local food = ns.FoodTimeLeft()
-    if hadFood and not food and ns.active and ns.PoleEquipped() and ns.db.foodWarning then
+    if hadFood and not food and ns.db.foodWarning then
         ns.Print(ns.COLOR.bad .. "Food buff expired.|r")
         PlaySound(SOUNDKIT.RAID_WARNING)
         ns.Fire("EZF_FOOD_EXPIRED")
@@ -304,7 +290,8 @@ end)
 -- Pole swap (Forever keeps the pole in the main hand). Forever blocks EquipItemByName from addon
 -- code, even from a key binding, so the swap is a secure macro button running /equipslot: the HUD's
 -- pole icon, the "Swap pole / weapons" key (override-clicked onto it) and /click EzFishingPoleButton.
--- Its macro is rebuilt out of combat whenever gear or bags change.
+-- While a pole is equipped, the weapon-swap and lure macros are kept ready out of combat so both
+-- buttons work in combat.
 ---------------------------------------------------------------------------
 local poleBtn = CreateFrame("Button", "EzFishingPoleButton", UIParent, "SecureActionButtonTemplate")
 poleBtn:RegisterForClicks("AnyUp", "AnyDown")
@@ -388,29 +375,57 @@ function Gear.SaveWeapons()
     ns.char.weapons = { main = main, off = off }
 end
 
-local function UpdatePoleButton()
-    local macro
-    if ns.PoleEquipped() then macro = Gear.WeaponsMacro() else macro = Gear.PoleMacro() end
-    poleBtn:SetAttribute("type", macro and "macro" or nil)
-    poleBtn:SetAttribute("macrotext", macro)
+local function SyncLureButton()
+    SetMacro(lureBtn, ns.PoleEquipped() and Gear.LureMacro() or nil)
 end
 
-ns.On("EZF_GEAR_CHANGED", function() ns.OutOfCombat(UpdatePoleButton) end)
+local function SyncHeldPoleButtons()
+    local hasPole = ns.PoleEquipped()
+    SetMacro(lureBtn, hasPole and Gear.LureMacro() or nil)
+    SetMacro(poleBtn, hasPole and Gear.WeaponsMacro() or nil)
+end
+
+local function OnEquippedWeaponsChanged()
+    poleDirty = true
+    Gear.SaveWeapons()
+    ns.OutOfCombat(SyncHeldPoleButtons)
+    ns.Fire("EZF_GEAR_CHANGED")
+end
+
+-- The weapons in hand are remembered on every change while no pole is equipped (and kept after
+-- swapping back), so the swap back also works when the pole was put on by hand from the bags.
+ns.On("PLAYER_LOGIN", OnEquippedWeaponsChanged)
+ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
+    if slot == INVSLOT_MAINHAND or slot == INVSLOT_OFFHAND then OnEquippedWeaponsChanged() end
+end)
+ns.On("BAG_UPDATE_DELAYED", function()
+    poleDirty = true
+    if ns.PoleEquipped() then ns.OutOfCombat(SyncHeldPoleButtons) end
+    ns.Fire("EZF_BAGS_CHANGED")
+end)
+ns.On("EZF_SKILL_CHANGED", function()
+    if ns.PoleEquipped() then ns.OutOfCombat(SyncLureButton) end
+end)
 
 -- PreClick runs for both halves of a click; act once.
 local lastPress = 0
-poleBtn:SetScript("PreClick", function()
+poleBtn:SetScript("PreClick", function(self)
     local now = GetTime()
     if now - lastPress < 0.5 then return end
     lastPress = now
-    if ns.PoleEquipped() then
+    local hasPole = ns.PoleEquipped()
+    if hasPole then
         if not ns.char.weapons then ns.Print("No saved weapons to swap back to.") end
     elseif Gear.BestPole() then
         Gear.SaveWeapons()
     else
         ns.Print("No fishing pole in your bags.")
     end
-    if not InCombatLockdown() then UpdatePoleButton() end
+    if not InCombatLockdown() then
+        local macro
+        if hasPole then macro = Gear.WeaponsMacro() else macro = Gear.PoleMacro() end
+        SetMacro(self, macro)
+    end
 end)
 
 -- Keys bound to "Swap pole / weapons" click the button instead of running the binding's Lua.

@@ -10,14 +10,28 @@ local COLOR = ns.COLOR
 local handlers = {}
 local ev = CreateFrame("Frame")
 
-function ns.On(event, fn)
+function ns.On(event, fn, manual)
     local list = handlers[event]
     if not list then
         list = {}
         handlers[event] = list
-        if not event:find("^EZF_") then ev:RegisterEvent(event) end
+        if not manual and not event:find("^EZF_") then ev:RegisterEvent(event) end
     end
     list[#list + 1] = fn
+end
+
+function ns.OnPlayer(event, fn)
+    local list = handlers[event]
+    if not list then
+        list = {}
+        handlers[event] = list
+        ev:RegisterUnitEvent(event, "player")
+    end
+    list[#list + 1] = fn
+end
+
+function ns.SetEvent(event, active)
+    if active then ev:RegisterEvent(event) else ev:UnregisterEvent(event) end
 end
 
 function ns.Fire(event, ...)
@@ -199,9 +213,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     if slot == INVSLOT_MAINHAND then ns.SyncFoodWatch() end
 end)
 ns.On("WEAPON_ENCHANT_CHANGED", OnGearChanged)
-ns.On("UNIT_INVENTORY_CHANGED", function(unit)
-    if unit == "player" then InvalidateLure() end
-end)
+ns.OnPlayer("UNIT_INVENTORY_CHANGED", InvalidateLure)
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -306,25 +318,45 @@ end)
 ---------------------------------------------------------------------------
 ns.active = false
 local lastActivity = 0
+local ticker
+
+local function OnTick()
+    if ns.active and not ns.IsFishing() and GetTime() - lastActivity > ns.db.idleTimeout then
+        ns.StopMode("idle")
+    end
+    if ticker then ns.Fire("EZF_TICK") end
+end
+
+function ns.SyncTick()
+    local want = ns.db ~= nil and (ns.active or (ns.HUD and ns.HUD.IsShown()))
+    if want and not ticker then
+        ticker = C_Timer.NewTicker(1, OnTick)
+    elseif not want and ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+end
 
 function ns.StopMode(reason)
     if not ns.active then return end
     ns.active = false
     ns.Fire("EZF_MODE_END", reason)
+    ns.SyncTick()
 end
 
-ns.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, _, spellID)
-    if unit ~= "player" or not IsFishingSpell(spellID) then return end
+ns.OnPlayer("UNIT_SPELLCAST_CHANNEL_START", function(_, _, spellID)
+    if not IsFishingSpell(spellID) then return end
     lastActivity = GetTime()
     if not ns.active then
         ns.active = true
+        ns.SyncTick()
         ns.Fire("EZF_MODE_START")
     end
     ns.Fire("EZF_CAST_START")
 end)
 
-ns.On("UNIT_SPELLCAST_CHANNEL_STOP", function(unit, _, spellID)
-    if unit ~= "player" or not IsFishingSpell(spellID) then return end
+ns.OnPlayer("UNIT_SPELLCAST_CHANNEL_STOP", function(_, _, spellID)
+    if not IsFishingSpell(spellID) then return end
     lastActivity = GetTime()
     ns.Fire("EZF_CAST_STOP")
 end)
@@ -335,15 +367,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     if slot == INVSLOT_MAINHAND and not ns.PoleEquipped() then ns.StopMode("unequip") end
 end)
 
--- One shared 1s tick (EZF_TICK) for everything time-based.
-ns.On("EZF_READY", function()
-    C_Timer.NewTicker(1, function()
-        if ns.active and not ns.IsFishing() and GetTime() - lastActivity > ns.db.idleTimeout then
-            ns.StopMode("idle")
-        end
-        ns.Fire("EZF_TICK")
-    end)
-end)
+ns.On("EZF_READY", ns.SyncTick)
 
 ---------------------------------------------------------------------------
 -- Slash commands
