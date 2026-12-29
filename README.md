@@ -25,7 +25,7 @@ A fishing helper for **WoW Forever**. Bind one key: press it to cast, press it a
 
 ## Install
 
-Get it from CurseForge, Wago or the GitHub releases page, and unzip it into `World of Warcraft\_classic_beta_\Interface\AddOns\`.
+Get it from CurseForge, Wago or the GitHub releases page, and unzip it into `World of Warcraft\_forever_\Interface\AddOns\`.
 
 Then type `/ezf config` (or Esc > Options > AddOns > EzFishing) and bind **Cast / Hook** at the top of the page. The same keys are also in the EzFishing section near the bottom of the Key Bindings page.
 
