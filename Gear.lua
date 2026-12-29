@@ -422,7 +422,9 @@ poleBtn:SetScript("PreClick", function(self)
         ns.Print("No fishing pole in your bags.")
     end
     if not InCombatLockdown() then
-        SetMacro(self, hasPole and Gear.WeaponsMacro() or Gear.PoleMacro())
+        local macro
+        if hasPole then macro = Gear.WeaponsMacro() else macro = Gear.PoleMacro() end
+        SetMacro(self, macro)
     end
 end)
 
